@@ -31,9 +31,18 @@ node scripts/compat-test.mjs 9 19 # the suite against another MUI + React major 
   changes. If you make a row read something new, add it to `globalRowDeps` (affects every row) or the
   per-row deps, and route new event handlers through `live` — `tests/interaction-memo.test.cjs` guards this.
 - **The demo app** (`pnpm dev` at the root) aliases the grid's `src`, so edits hot-reload there.
-- **MUI versions.** The grid supports MUI 5, 6, 7 and 9. MUI 6 moved inner-element props into
-  `slotProps` and MUI 9 removed the old ones, so pass those props through `src/utils/mui-compat.ts`,
+- **MUI versions.** 2.x supports MUI 7 and 9 (MUI 5/6 have no `exports` map, so an ESM-only package
+  can't import them under Node's ESM loader; those apps use 1.x). MUI 9 removed the old
+  inner-element props (`inputProps`, `InputProps`, …), so pass them through `src/utils/mui-compat.ts`,
   never directly. CI runs the suite against every major.
+- **TanStack Table 9.** All features and row models are registered once in
+  `src/core/grid-features.ts` (`useTable` fixes them at creation); turn behaviour on and off with
+  options or controlled state, never by leaving a feature out. Type tables, rows and columns with
+  `TableOf<T>` / `RowOf<T>` / `ColumnOf<T>` (bound to the grid's features). v9 state lives in atoms;
+  `table.getState()` comes from `features/compat.feature.ts` and maps column pinning back to
+  `left` / `right` (v9 says `start` / `end`). A fresh `[]` / `{}` passed as state on every render
+  breaks row memoisation: use a module-level constant or `useMemo`. Aggregations are definitions
+  (`{ aggregate(context) }`), not bare functions.
 - **Icons.** Import `@mui/icons-material` per path (`@mui/icons-material/Search`), never from the
   barrel; `tests/no-barrel-icons.test.cjs` enforces it.
 - **API reference.** `docs-site/docs/api/api-ref.mdx` and `docs-site/docs/api/column-options.mdx` are
@@ -44,7 +53,7 @@ node scripts/compat-test.mjs 9 19 # the suite against another MUI + React major 
 ## Pull requests
 
 CI (`.github/workflows/ci.yml`) runs lint, tests, the consumer type-check on TypeScript 5.8 and 7, the
-suite against MUI 5/6/7/9, and the docs + demo builds. Add a changelog entry under a new version in
+suite against MUI 7 and 9 (React 18 and 19), and the docs + demo builds. Add a changelog entry under a new version in
 `docs-site/docs/changelog.mdx` for anything user-visible.
 
 ## Releasing

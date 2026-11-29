@@ -4,8 +4,8 @@
  * writes to the clipboard. SSR-safe; falls back to `execCommand('copy')` outside a
  * secure context.
  */
-import type { Table, Row } from '@tanstack/react-table';
 
+import type { RowOf, TableOf } from '../types/tanstack.types';
 import { buildExportRequest } from './export/request';
 import { formatRowRecord } from './export/format';
 import { csvHeaderLine, csvRowLine } from './export/serialize';
@@ -17,7 +17,7 @@ export interface CopyRowsOptions {
 }
 
 /** Build delimited text for the given rows, using the visible, exportable columns. */
-export function rowsToDelimitedText<T>(table: Table<T>, rows: Row<T>[], options: CopyRowsOptions = {}): string {
+export function rowsToDelimitedText<T extends Record<string, any>>(table: TableOf<T>, rows: RowOf<T>[], options: CopyRowsOptions = {}): string {
     const { includeHeaders = true, delimiter = '\t' } = options;
     // Resolve the same columns export uses (visible, minus special/`hideInExport`).
     const { columns } = buildExportRequest(table, { format: 'csv', filename: 'clipboard', onlyVisibleColumns: true, sanitizeCSV: false });

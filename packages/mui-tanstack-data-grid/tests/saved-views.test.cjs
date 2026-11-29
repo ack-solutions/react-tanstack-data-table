@@ -2,8 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { readPersistedViews, writePersistedViews, clearPersistedViews } = require('../dist/cjs/utils/persistence.js');
-const { buildViewSnapshot, stableStringify } = require('../dist/cjs/utils/view-snapshot.js');
+const { readPersistedViews, writePersistedViews, clearPersistedViews } = require('../dist/esm/utils/persistence.js');
+const { buildViewSnapshot, stableStringify } = require('../dist/esm/utils/view-snapshot.js');
 
 function mockStorage(seed = {}) {
     const map = new Map(Object.entries(seed));

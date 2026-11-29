@@ -22,7 +22,7 @@ const columnLabel = (col: any): string => {
     return typeof header === 'string' && header ? header : col.id;
 };
 
-export interface ColumnsPanelProps<T> {
+export interface ColumnsPanelProps<T extends Record<string, any>> {
     engine: UseDataTableResult<T>;
     anchorEl: HTMLElement | null;
     open: boolean;
@@ -106,7 +106,7 @@ export function ColumnsPanelContent(props: ColumnsPanelContentProps): ReactEleme
             <Box sx={{ maxHeight: 360, overflowY: 'auto', px: 0.75, py: 0.5 }}>
                 {orderedCols.map((col) => {
                     const visible = col.getIsVisible();
-                    const pinned = col.getIsPinned();
+                    const pinned = (({ start: 'left', end: 'right' } as any)[col.getIsPinned() as any] ?? false);
                     const canHide = !!enableColumnVisibility && col.getCanHide();
                     const canPin = !!enableColumnPinning && col.getCanPin();
                     return (

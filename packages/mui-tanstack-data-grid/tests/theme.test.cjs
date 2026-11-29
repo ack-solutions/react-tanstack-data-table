@@ -3,8 +3,8 @@
 // under MUI `cssVariables: true`.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createDataTableTheme } = require('../dist/cjs/theme/create-data-table-theme.js');
-const { resolveDataGridPalette } = require('../dist/cjs/theme/palette.js');
+const { createDataTableTheme } = require('../dist/esm/theme/create-data-table-theme.js');
+const { resolveDataGridPalette } = require('../dist/esm/theme/palette.js');
 
 test('createDataTableTheme emits colorSchemes overrides, never a flat top-level palette', () => {
     const t = createDataTableTheme({ palette: { headerBg: '#abc' } });

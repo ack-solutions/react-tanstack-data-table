@@ -17,7 +17,7 @@ import { GridView } from './grid/grid-view';
  * set). These five were accepted by the types but silently ignored. The other aliases
  * (`tableSize`, `enableExpanding`, `onColumnFiltersChange`, …) are resolved in the engine.
  */
-function resolveRenamedProps<T>(p: DataTableProps<T>): DataTableProps<T> {
+function resolveRenamedProps<T extends Record<string, any>>(p: DataTableProps<T>): DataTableProps<T> {
     if (
         p.bulkActions === undefined &&
         p.renderSubComponent === undefined &&

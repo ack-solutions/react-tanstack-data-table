@@ -1,20 +1,90 @@
 ---
 sidebar_position: 10
-title: Migration (v1 → v2)
+title: Migration
 sidebar_label: Migration
 ---
 
-# Migration from `@ackplus/react-tanstack-data-table`
+# Migration
+
+- **[From 1.x to 2.0](#from-1x-to-20)** of this package (TanStack Table 9).
+- **[From `@ackplus/react-tanstack-data-table`](#from-ackplusreact-tanstack-data-table)**, the deprecated
+  predecessor.
+
+## From 1.x to 2.0
+
+2.0 moves the grid to **TanStack Table 9**. The grid's own API does not change: the same props, the same
+`apiRef`, the same column options, and saved layouts, saved views and persisted state carry over. What
+changes is the setup around it, and anything you do with the raw TanStack table.
+
+### Requirements
+
+| | 1.x | 2.0 |
+| --- | --- | --- |
+| TanStack Table | 8, bundled with the grid | **9, a peer dependency** you install |
+| MUI | 5, 6, 7, 9 | **7, 9** |
+| Module format | ESM + CommonJS | **ESM only** |
+| Node | 18+ | **20+** |
+| React | 18, 19 | 18, 19 |
+
+```bash
+npm install @ackplus/mui-tanstack-data-grid@2 @tanstack/react-table@9
+```
+
+On MUI 5 or 6, stay on 1.x (`@ackplus/mui-tanstack-data-grid@1`) or upgrade MUI first. MUI 5 and 6 have
+no `exports` map, so Node's ESM loader can't load them from an ESM-only package.
+
+**ESM only.** Bundlers (Vite, webpack, Next.js, Rollup, esbuild) need no change. Node 20.19+ and 22.12+
+can still `require()` the package. A test runner that loads CommonJS only (Jest without ESM support)
+needs to transform the package or switch to its ESM mode.
+
+### Code changes
+
+Most apps need none. Check these:
+
+1. **Import table types from the grid.** TanStack 9 types take a "features" type first
+   (`Row<TFeatures, TData>`). The grid exports versions bound to its own features, with the 1.x shapes:
+
+   ```ts
+   // ✅ the grid's ColumnDef includes its column options (type, align, valueGetter, …)
+   import type { ColumnDef, Row } from '@ackplus/mui-tanstack-data-grid';
+   const columns: ColumnDef<User>[] = [/* … */];
+   ```
+
+   `ColumnDef` from `@tanstack/react-table` itself no longer carries the grid's options.
+
+2. **TanStack's `aggregationFn` takes a definition.** The grid's own `aggregation` option is unchanged.
+   If you set TanStack's `aggregationFn` to a function, wrap it:
+
+   ```diff
+   - aggregationFn: (columnId, leafRows) => leafRows.length,
+   + aggregationFn: { aggregate: (context) => context.rows.length },
+   ```
+
+3. **The raw table is TanStack 9.** `apiRef.current.table.getTable()` returns a v9 table. The grid adds
+   `getState()` back (with column pinning as `left` / `right`), but TanStack's own APIs follow v9: for
+   example `getPaginatedRowModel()` (was `getPaginationRowModel()`), and `column.getIsPinned()` returns
+   `'start'` / `'end'`. See TanStack's
+   [migration guide](https://tanstack.com/table/latest/docs/framework/react/guide/migrating).
+
+4. **Column pinning stays `left` / `right`** in the grid: `initialState.columnPinning`,
+   `onColumnPinningChange`, `api.columnPinning.pinColumnLeft()` and saved layouts. TanStack 9 calls the
+   sides `start` / `end`; the grid maps between them.
+
+5. **Removed:** the deprecated locale key `columnMenuAutosize` (autosize left the column menu in 1.13;
+   double-click a resize handle instead). `VisibilityState` is now `ColumnVisibilityState` (the old name
+   still works).
+
+## From `@ackplus/react-tanstack-data-table`
 
 This package is the successor to the deprecated **`@ackplus/react-tanstack-data-table`**. Same mental
 model and the same `apiRef`, but the grid now renders as `<div>` + CSS Grid (not an HTML `<table>`),
 theming is MUI-native + tokens, and some props are renamed. Old names keep working as **deprecated
 aliases**, so you can migrate gradually.
 
-## 1. Install
+### 1. Install
 
 ```bash
-npm install @ackplus/mui-tanstack-data-grid
+npm install @ackplus/mui-tanstack-data-grid @tanstack/react-table@9
 npm uninstall @ackplus/react-tanstack-data-table
 ```
 
@@ -23,7 +93,7 @@ npm uninstall @ackplus/react-tanstack-data-table
 + import { DataTable } from '@ackplus/mui-tanstack-data-grid';
 ```
 
-## 2. Prop renames
+### 2. Prop renames
 
 The v1 names still work (each maps to its new name, and the new name wins when both are set), but
 they're deprecated: your editor shows them struck through. Rename them when you can.
@@ -47,7 +117,7 @@ they're deprecated: your editor shows them struck through. Rename them when you 
 | `tableProps` | `slotProps.grid` | typed, no more `any` |
 | `tableContainerProps` | `slotProps.scroller` | typed |
 
-## 3. Behaviour changes
+### 3. Behaviour changes
 
 - The grid renders as `<div>`s with ARIA roles, not a `<table>`. CSS that targeted `table`/`td`/
   `.MuiTable-*` should move to [tokens](/theming), `MuiTanstackDataGrid` style overrides, or `slotProps`.
@@ -55,7 +125,7 @@ they're deprecated: your editor shows them struck through. Rename them when you 
 - Density names changed (`small`/`medium` → `compact`/`standard`/`comfortable`).
 - Excel export lazy-loads `xlsx` on first use; the API is unchanged.
 
-## 4. Imperative handle: `ref` → `apiRef`
+### 4. Imperative handle: `ref` → `apiRef`
 
 The imperative API (its namespaces and method names) is **unchanged** — but *how you obtain it* changed.
 In v1, `<DataTable>` was a `forwardRef` component, so you read the handle off a React `ref`. In v2,

@@ -12,7 +12,8 @@
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
 import PushPin from '@mui/icons-material/PushPin';
 import type { RefObject } from 'react';
-import type { Row, RowPinningState } from '@tanstack/react-table';
+import type { RowOf } from '../types/tanstack.types';
+import type { RowPinningState } from '@tanstack/react-table';
 
 import type { DataTableApi } from '../types/api.types';
 import type { DataTableRowAction } from '../types/data-table.types';
@@ -34,18 +35,18 @@ export function sanitizeRowPinning(pinning: RowPinningState, validIds: Set<strin
     return { top: ft, bottom: fb };
 }
 
-type ApiOrRef<T> = DataTableApi<T> | RefObject<DataTableApi<T> | null> | null | undefined;
+type ApiOrRef<T extends Record<string, any>> = DataTableApi<T> | RefObject<DataTableApi<T> | null> | null | undefined;
 
-function resolveApi<T>(apiOrRef: ApiOrRef<T>): DataTableApi<T> | null {
+function resolveApi<T extends Record<string, any>>(apiOrRef: ApiOrRef<T>): DataTableApi<T> | null {
     if (!apiOrRef) return null;
     // A resolved api has `rowPinning`; a RefObject has `current`.
     if ('rowPinning' in apiOrRef) return apiOrRef as DataTableApi<T>;
     return (apiOrRef as RefObject<DataTableApi<T> | null>).current ?? null;
 }
 
-export function createRowPinAction<T>(
+export function createRowPinAction<T extends Record<string, any>>(
     apiRef: ApiOrRef<T>,
-    row: Row<T>,
+    row: RowOf<T>,
     position: 'top' | 'bottom' = 'top',
     localeText: DataTableLocaleText = DEFAULT_LOCALE_TEXT,
 ): DataTableRowAction<T> {

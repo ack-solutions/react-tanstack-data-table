@@ -8,20 +8,20 @@ import MoreVertOutlined from '@mui/icons-material/MoreVertOutlined';
 import { Box, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Tooltip } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { createElement, useState, type ComponentType, type MouseEvent, type ReactElement } from 'react';
-import type { Row } from '@tanstack/react-table';
+import type { RowOf } from '../../types/tanstack.types';
 
 import type { DataTableRowAction } from '../../types/data-table.types';
 import { useLocaleText } from '../../locale/locale-context';
 import { menuListProps } from '../../utils/mui-compat';
 
-export interface ActionsCellProps<T> {
-    row: Row<T>;
-    getRowActions: (row: Row<T>) => DataTableRowAction<T>[];
+export interface ActionsCellProps<T extends Record<string, any>> {
+    row: RowOf<T>;
+    getRowActions: (row: RowOf<T>) => DataTableRowAction<T>[];
     display?: 'icons' | 'menu' | 'auto';
     moreIcon?: ComponentType<any>;
 }
 
-export function ActionsCell<T>({ row, getRowActions, display = 'auto', moreIcon }: ActionsCellProps<T>): ReactElement | null {
+export function ActionsCell<T extends Record<string, any>>({ row, getRowActions, display = 'auto', moreIcon }: ActionsCellProps<T>): ReactElement | null {
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
     const locale = useLocaleText();
     const menuHoriz = useTheme().direction === 'rtl' ? 'left' : 'right';

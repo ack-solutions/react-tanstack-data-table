@@ -1,4 +1,4 @@
-import type { Column, ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef, ColumnOf } from '../types/tanstack.types';
 import dayjs from 'dayjs';
 
 import { toGroupAggregationFn } from './aggregation';
@@ -46,7 +46,7 @@ export function makeTypeCellFormatter(def: any): (value: any) => any {
  *    explicit `cell` > `valueFormatter` > type default > raw value.
  * Display formatting (cell) never affects export, which reads the raw value.
  */
-export function normalizeUserColumn<T>(col: ColumnDef<T, any>): ColumnDef<T, any> {
+export function normalizeUserColumn<T extends Record<string, any>>(col: ColumnDef<T, any>): ColumnDef<T, any> {
     const def: any = { ...col };
     if (Array.isArray(def.columns)) def.columns = def.columns.map((c: any) => normalizeUserColumn(c));
 
@@ -69,21 +69,21 @@ export function normalizeUserColumn<T>(col: ColumnDef<T, any>): ColumnDef<T, any
     return def;
 }
 
-export function getColumnType(column: Column<any, unknown>): ColumnType {
+export function getColumnType<T extends Record<string, any>>(column: ColumnOf<T, any>): ColumnType {
     if (column?.columnDef?.type) return column.columnDef.type as ColumnType;
     return 'text';
 }
 
-export function getCustomFilterComponent(column: Column<any, unknown>): any {
+export function getCustomFilterComponent<T extends Record<string, any>>(column: ColumnOf<T, any>): any {
     return column?.columnDef?.filterComponent;
 }
 
 /** A column's custom cell editor (`columnDef.editComponent`), if any. */
-export function getCustomEditComponent(column: Column<any, unknown>): any {
+export function getCustomEditComponent<T extends Record<string, any>>(column: ColumnOf<T, any>): any {
     return column?.columnDef?.editComponent;
 }
 
-export function getColumnOptions(column: Column<any, unknown>): any[] {
+export function getColumnOptions<T extends Record<string, any>>(column: ColumnOf<T, any>): any[] {
     if (column?.columnDef?.options) return column.columnDef.options || [];
     if (getColumnType(column) === 'boolean') {
         return [
@@ -94,7 +94,7 @@ export function getColumnOptions(column: Column<any, unknown>): any[] {
     // Faceted: auto-populate `select` options from the data's distinct values when none
     // are declared (needs the faceted model mounted; cardinality-guarded). These reflect
     // the data, not other active filters (the custom column filter isn't native).
-    if (getColumnType(column) === 'select' && typeof (column as any).getFacetedUniqueValues === 'function') {
+    if (getColumnType(column) === 'select' && (column as any).table?.options?.gridFacets && typeof (column as any).getFacetedUniqueValues === 'function') {
         try {
             const map: Map<any, number> = (column as any).getFacetedUniqueValues();
             if (map && map.size > 0 && map.size <= 200) {
@@ -115,7 +115,7 @@ export function getColumnOptions(column: Column<any, unknown>): any[] {
 }
 
 /** Ensure every column (and nested group) has a stable `id`. */
-export function withIdsDeep<T>(cols: ColumnDef<T, any>[]): ColumnDef<T, any>[] {
+export function withIdsDeep<T extends Record<string, any>>(cols: ColumnDef<T, any>[]): ColumnDef<T, any>[] {
     return cols.map((c, i) => ({
         ...c,
         id: c.id ?? (c as any).accessorKey ?? `col_${i}`,
@@ -144,7 +144,7 @@ export function columnSizeCssVar(columnId: string): string {
     return `var(${columnSizeCssVarName(columnId)})`;
 }
 
-export function isColumnFilterable(column: Column<any, unknown>): boolean {
+export function isColumnFilterable<T extends Record<string, any>>(column: ColumnOf<T, any>): boolean {
     if (column?.columnDef?.filterable !== undefined) return column.columnDef.filterable;
     return true;
 }

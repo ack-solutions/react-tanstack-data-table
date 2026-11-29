@@ -9,24 +9,24 @@ import CheckOutlined from '@mui/icons-material/CheckOutlined';
 import CloseOutlined from '@mui/icons-material/CloseOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import type { RefObject } from 'react';
-import type { Row } from '@tanstack/react-table';
+import type { RowOf } from '../types/tanstack.types';
 
 import type { DataTableApi } from '../types/api.types';
 import type { DataTableRowAction } from '../types/data-table.types';
 import type { DataTableLocaleText } from '../types/locale.types';
 import { DEFAULT_LOCALE_TEXT } from '../locale/default-locale';
 
-type ApiOrRef<T> = DataTableApi<T> | RefObject<DataTableApi<T> | null> | null | undefined;
+type ApiOrRef<T extends Record<string, any>> = DataTableApi<T> | RefObject<DataTableApi<T> | null> | null | undefined;
 
-function resolveApi<T>(apiOrRef: ApiOrRef<T>): DataTableApi<T> | null {
+function resolveApi<T extends Record<string, any>>(apiOrRef: ApiOrRef<T>): DataTableApi<T> | null {
     if (!apiOrRef) return null;
     if ('editing' in apiOrRef) return apiOrRef as DataTableApi<T>;
     return (apiOrRef as RefObject<DataTableApi<T> | null>).current ?? null;
 }
 
-export function createRowEditAction<T>(
+export function createRowEditAction<T extends Record<string, any>>(
     apiRef: ApiOrRef<T>,
-    row: Row<T>,
+    row: RowOf<T>,
     localeText: DataTableLocaleText = DEFAULT_LOCALE_TEXT,
 ): DataTableRowAction<T>[] {
     const api = resolveApi(apiRef);

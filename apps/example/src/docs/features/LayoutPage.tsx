@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Box, Paper, Stack, Typography, Chip, Alert } from '@mui/material';
 import { DataTable } from '@ackplus/mui-tanstack-data-grid';
-import type { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef } from '@ackplus/mui-tanstack-data-grid';
 import { FeatureLayout } from './common/FeatureLayout';
 import { CodeBlock } from './common/CodeBlock';
 

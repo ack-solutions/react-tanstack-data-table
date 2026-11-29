@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
-const { DataTable } = require('../dist/cjs/index.js');
+const { DataTable } = require('../dist/esm/index.js');
 
 const columns = [
     { id: 'name', accessorKey: 'name', header: 'Name' },
@@ -38,7 +38,7 @@ test('column menu: no filter-active marker when no column filter is applied', ()
 
 test('column menu: engine exposes the panel-open api + ephemeral signals (not persisted)', () => {
     // Guards the plumbing the menu depends on: openColumnFilter / clearColumnFilter / openPanel.
-    const { useDataTable } = require('../dist/cjs/core/use-data-table.js');
+    const { useDataTable } = require('../dist/esm/core/use-data-table.js');
     assert.equal(typeof useDataTable, 'function', 'engine hook is exported');
 });
 

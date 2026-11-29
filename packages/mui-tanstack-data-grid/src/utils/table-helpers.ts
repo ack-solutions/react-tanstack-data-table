@@ -16,7 +16,7 @@ export function calculateSkeletonRows(containerHeight: number, rowHeight: number
  *  sub-rows pass `parentId` so the positional fallback is namespaced under the
  *  parent (`<parentId>.<index>`) and never collides across siblings of different
  *  parents. A real `idKey` value is assumed globally unique and used as-is. */
-export function generateRowId<T>(row: T, index: number, idKey?: keyof T, parentId?: string): string {
+export function generateRowId<T extends Record<string, any>>(row: T, index: number, idKey?: keyof T, parentId?: string): string {
     // Honour id === 0, but fall back to a positional id for null/undefined/empty
     // (an empty-string id would collide across rows).
     if (idKey && row[idKey] != null && (row[idKey] as unknown) !== '') {

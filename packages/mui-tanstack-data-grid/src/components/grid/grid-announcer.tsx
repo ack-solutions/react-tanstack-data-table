@@ -24,7 +24,7 @@ const srOnly = {
     border: 0,
 } as const;
 
-export function GridAnnouncer<T>({ engine }: { engine: UseDataTableResult<T> }): ReactElement {
+export function GridAnnouncer<T extends Record<string, any>>({ engine }: { engine: UseDataTableResult<T> }): ReactElement {
     const locale = engine.localeText;
     const { table } = engine;
     const sorting = engine.state.sorting;

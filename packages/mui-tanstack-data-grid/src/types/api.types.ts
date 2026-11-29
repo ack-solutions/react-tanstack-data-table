@@ -1,12 +1,6 @@
+import type { ColumnPinningState, Row, TanStackTable } from './tanstack.types';
 import type { DataTableLocaleText } from './locale.types';
-import type {
-    ColumnPinningState,
-    RowPinningState,
-    SortingState,
-    ColumnOrderState,
-    Row,
-    Table,
-} from '@tanstack/react-table';
+import type { RowPinningState, SortingState, ColumnOrderState } from '@tanstack/react-table';
 
 import type { ColumnFilterState } from './filter.types';
 import type { SelectionState } from './selection.types';
@@ -78,10 +72,10 @@ export interface SavedLayout {
 }
 
 /** Imperative handle exposed via `apiRef`. */
-export interface DataTableApi<T = any> {
+export interface DataTableApi<T extends Record<string, any> = any> {
     table: {
         /** The underlying TanStack `Table` instance, for anything the grid API doesn't cover. */
-        getTable: () => Table<T>;
+        getTable: () => TanStackTable<T>;
     };
 
     columnVisibility: {

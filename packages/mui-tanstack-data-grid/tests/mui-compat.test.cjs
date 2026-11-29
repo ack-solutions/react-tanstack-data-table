@@ -13,7 +13,7 @@ const {
     textFieldInnerProps,
     listItemTextPrimaryProps,
     menuListProps,
-} = require('../dist/cjs/utils/mui-compat.js');
+} = require('../dist/esm/utils/mui-compat.js');
 
 const h = React.createElement;
 

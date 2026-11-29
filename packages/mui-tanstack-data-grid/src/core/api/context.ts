@@ -4,7 +4,8 @@
  * to close over, so behaviour is unchanged. Refs hold "latest" values; plain fields are the
  * values of the render that (re)built the API.
  */
-import type { ColumnOrderState, ColumnPinningState, PaginationState, RowPinningState, SortingState, Table } from '@tanstack/react-table';
+import type { ColumnPinningState, TableOf } from '../../types/tanstack.types';
+import type { ColumnOrderState, PaginationState, RowPinningState, SortingState } from '@tanstack/react-table';
 import type { Dispatch, SetStateAction } from 'react';
 
 import type { DataTableDensity } from '../../theme/tokens';
@@ -41,9 +42,9 @@ export interface EngineInitialState {
     density?: DataTableDensity;
 }
 
-export interface EngineApiContext<T> {
+export interface EngineApiContext<T extends Record<string, any>> {
     // ── engine state ───────────────────────────────────────────────────────────────────
-    tableRef: Ref<Table<T>>;
+    tableRef: Ref<TableOf<T>>;
     uiRef: Ref<EngineUIState>;
     dispatch: (action: EngineAction) => void;
     tableContainerRef: Ref<HTMLDivElement | null>;

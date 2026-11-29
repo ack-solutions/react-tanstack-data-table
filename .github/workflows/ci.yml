@@ -49,8 +49,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { mui: 5, react: 18 }
-          - { mui: 6, react: 18 }
+          # 2.0 supports MUI 7 and 9 (MUI 5/6 have no exports map, so Node's ESM loader
+          # can't resolve them from an ESM-only package; those apps stay on 1.x).
+          - { mui: 7, react: 18 }
           - { mui: 7, react: 19 }
           - { mui: 9, react: 19 }
     defaults:

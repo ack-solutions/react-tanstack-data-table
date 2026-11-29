@@ -1,7 +1,7 @@
 // buildPivot: the pure pivot transform behind `enablePivoting`.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { buildPivot, PIVOT_ROW_ID } = require('../dist/cjs/utils/pivot.js');
+const { buildPivot, PIVOT_ROW_ID } = require('../dist/esm/utils/pivot.js');
 
 const sales = [
     { region: 'North', quarter: 'Q2', year: 2026, amount: 10, units: 1 },

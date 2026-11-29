@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { computeAggregation, formatAggregation } = require('../dist/cjs/utils/aggregation.js');
+const { computeAggregation, formatAggregation } = require('../dist/esm/utils/aggregation.js');
 
 test('computeAggregation — sum/avg/min/max over numeric values, count over all', () => {
     const v = [10, 20, 30];

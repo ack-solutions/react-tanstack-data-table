@@ -34,7 +34,7 @@ export interface ActionsColumnConfig {
 }
 
 /** Auto-generated, right-pinned row-actions column (rendered by {@link ActionsCell}). */
-export const createActionsColumn = <T>(
+export const createActionsColumn = <T extends Record<string, any>>(
     config: Partial<DataTableColumn<T>> & ActionsColumnConfig,
 ): DataTableColumn<T, any> => {
     const { getRowActions, display, moreIcon, ...columnConfig } = config;
@@ -54,13 +54,13 @@ export const createActionsColumn = <T>(
         disableRowClick: true,
         // Group rows carry no record of their own (their data is borrowed from a child row), so
         // they get no row actions — the app's getRowActions never sees a group.
-        cell: ({ row }) => ((row as any).getIsGrouped?.() ? null : createElement(ActionsCell, { row, getRowActions, display, moreIcon })),
+        cell: ({ row }) => ((row as any).getIsGrouped?.() ? null : createElement(ActionsCell as any, { row, getRowActions, display, moreIcon })),
         ...columnConfig,
     };
 };
 
 /** Auto-generated checkbox selection column, driven by the SelectionFeature. */
-export const createSelectionColumn = <T>(
+export const createSelectionColumn = <T extends Record<string, any>>(
     config: Partial<DataTableColumn<T>> & SelectionColumnConfig,
 ): DataTableColumn<T, any> => {
     const { multiSelect, selectRowLabel = 'Select row', selectAllLabel = 'Select all rows', selectGroupLabel = 'Select group', ...columnConfig } = config;
@@ -176,7 +176,7 @@ export const renderExpandToggle = (row: any, options: ExpandToggleOptions = {}) 
 };
 
 /** Auto-generated expand/collapse column for row detail panels. */
-export const createExpandingColumn = <T>(
+export const createExpandingColumn = <T extends Record<string, any>>(
     config: Partial<DataTableColumn<T>> & ExpandingColumnConfig,
 ): DataTableColumn<T> => {
     const { expandIcon, collapseIcon, expandLabel, collapseLabel, ...columnConfig } = config;

@@ -3,7 +3,7 @@
  * to storage under `dt:<stateKey>` whenever they change (debounced). Reading happens once in
  * useDataTable when it seeds its state. Moved out of useDataTable unchanged.
  */
-import type { Table } from '@tanstack/react-table';
+import type { TableOf } from '../types/tanstack.types';
 import { useEffect, useMemo, useRef } from 'react';
 
 import type { DataTableDensity } from '../theme/tokens';
@@ -14,11 +14,11 @@ import { DEFAULT_PERSIST_KEYS, writePersistedState, writePersistedViews, type re
 import type { Ref } from './api/context';
 import type { EngineUIState } from './engine-state';
 
-export interface PersistenceWriterOptions<T> {
+export interface PersistenceWriterOptions<T extends Record<string, any>> {
     stateKey: string | undefined;
     persistStorage: ReturnType<typeof resolveStorage>;
     persist: DataTableProps<T>['persist'];
-    table: Table<T>;
+    table: TableOf<T>;
     ui: EngineUIState;
     uiRef: Ref<EngineUIState>;
     controlledDensity: DataTableDensity | undefined;
@@ -26,7 +26,7 @@ export interface PersistenceWriterOptions<T> {
     viewsFile: SavedViewsFile;
 }
 
-export function usePersistenceWriter<T>(options: PersistenceWriterOptions<T>): void {
+export function usePersistenceWriter<T extends Record<string, any>>(options: PersistenceWriterOptions<T>): void {
     const { stateKey, persistStorage, persist, table, ui, uiRef, controlledDensity, viewsControlled, viewsFile } = options;
 // Persistence: write the whitelisted state to storage on change (debounced).
 const persistInclude = useMemo(() => persist?.include ?? DEFAULT_PERSIST_KEYS, [persist]);

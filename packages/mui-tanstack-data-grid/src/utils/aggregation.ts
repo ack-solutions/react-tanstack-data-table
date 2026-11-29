@@ -4,7 +4,7 @@
  * (the grid only holds the current page); a column's `aggregation` is then
  * computed over the loaded page.
  */
-import type { Table } from '@tanstack/react-table';
+import type { TableOf } from '../types/tanstack.types';
 
 export type AggregationFn = 'sum' | 'avg' | 'min' | 'max' | 'count';
 
@@ -40,7 +40,7 @@ export interface ColumnTotal {
 }
 
 /** Compute every aggregated column's total over the filtered, pre-pagination rows. */
-export function computeColumnTotals(table: Table<any>): Record<string, ColumnTotal> {
+export function computeColumnTotals<T extends Record<string, any>>(table: TableOf<T>): Record<string, ColumnTotal> {
     const model = (table as any).getPrePaginationRowModel?.() ?? table.getRowModel();
     // With row grouping the model's rows are GROUP rows; total the filtered rows (the flat list
     // before grouping) instead.
@@ -64,11 +64,13 @@ export function computeColumnTotals(table: Table<any>): Record<string, ColumnTot
  * same math as the footer totals (empty / non-numeric values skipped).
  */
 export function toGroupAggregationFn(agg: AggregationFn | ((rows: any[]) => any)) {
-    if (typeof agg === 'function') return (_columnId: string, leafRows: any[]) => agg(leafRows.map((r) => r.original));
-    return (columnId: string, leafRows: any[]) => computeAggregation(agg, leafRows.map((r) => r.getValue(columnId)));
+    // TanStack v9 takes an aggregation DEFINITION (`{ aggregate(context) }`), not a bare
+    // function. `context.rows` are the group's data rows (v8's `leafRows`).
+    if (typeof agg === 'function') return { aggregate: (context: any) => agg(context.rows.map((r: any) => r.original)) };
+    return { aggregate: (context: any) => computeAggregation(agg, context.rows.map((r: any) => context.getValue(r))) };
 }
 
 /** True when any column declares an `aggregation`. */
-export function hasAnyAggregation(table: Table<any>): boolean {
+export function hasAnyAggregation<T extends Record<string, any>>(table: TableOf<T>): boolean {
     return table.getAllLeafColumns().some((c) => (c.columnDef as any).aggregation != null);
 }

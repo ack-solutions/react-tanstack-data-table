@@ -49,7 +49,7 @@ import { ViewsControl } from './views-control';
 import { useLocaleText } from '../../locale/locale-context';
 import { textFieldInnerProps } from '../../utils/mui-compat';
 
-export interface DataTableToolbarProps<T> {
+export interface DataTableToolbarProps<T extends Record<string, any>> {
     engine: UseDataTableResult<T>;
     enableGlobalFilter?: boolean;
     enableColumnFilter?: boolean;

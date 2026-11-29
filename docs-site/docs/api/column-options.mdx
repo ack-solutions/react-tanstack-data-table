@@ -8,7 +8,7 @@ sidebar_label: Column options
 
 # Column options
 
-Columns are standard TanStack [`ColumnDef`](https://tanstack.com/table/v8/docs/api/core/column-def)s
+Columns are standard TanStack [`ColumnDef`](https://tanstack.com/table/latest/docs/guide/column-defs)s
 (`accessorKey`, `id`, `header`, `cell`, `size`, `minSize`, `maxSize`, `enableSorting`,
 `enableResizing`, …). The grid adds the 19 options below. Import `ColumnDef` from the grid
 so these options are typed:
@@ -37,7 +37,7 @@ const columns: ColumnDef<User, any>[] = [
 | `cellClassName` | `string \| ((context: { value: any; row: TData }) => string)` | Conditional class for body cells (DataGrid-style). |
 | `headerClassName` | `string` | Conditional class for the header cell. |
 | `hideInExport` | `boolean` | Leave this column out of every export (CSV, Excel, server). |
-| `exportHeader` | `string \| ((context: { columnId: string; defaultHeader: string; columnDef: ColumnDefBase<TData, TValue> }) => string)` | The column's header in exported files (default: its `header`). |
+| `exportHeader` | `string \| ((context: { columnId: string; defaultHeader: string; columnDef: DataTableColumnOptions<TData, TValue> & Record<string, any> }) => string)` | The column's header in exported files (default: its `header`). |
 | `exportValue` | `(context: ColumnExportContext<TData, TValue>) => any` | Transform the raw value before it's formatted for export. |
 | `exportFormat` | `'auto' \| 'string' \| 'number' \| 'boolean' \| 'json' \| 'date' \| ((context: ColumnExportContext<TData, TValue>) => any)` | How the value is written to the file — a fixed format, or a function returning the value. |
 | `editComponent` | `ComponentType<DataTableEditComponentProps<TData, TValue>>` | A custom inline editor for this column's cells (needs `editable`). |

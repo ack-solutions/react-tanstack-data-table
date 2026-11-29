@@ -5,36 +5,35 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
-const { createTable, getCoreRowModel, getPaginationRowModel } = require('@tanstack/react-table');
-const { SelectionFeature, matchesCustomColumnFilters } = require('../dist/cjs/features/index.js');
-const { DataTable } = require('../dist/cjs/index.js');
+const { constructTable, tableFeatures, rowPaginationFeature, createPaginatedRowModel } = require('@tanstack/react-table');
+// A bare (non-React) TanStack table needs a reactivity layer; table-core ships one. It's a
+// dependency of @tanstack/react-table, so resolve it from there (pnpm doesn't hoist it).
+const { storeReactivityBindings } = require('node:module').createRequire(require.resolve('@tanstack/react-table'))(
+    '@tanstack/table-core/store-reactivity-bindings',
+);
+const coreReactivityFeature = storeReactivityBindings();
+const { SelectionFeature, matchesCustomColumnFilters } = require('../dist/esm/features/index.js');
+const { DataTable } = require('../dist/esm/index.js');
 
-// ── A real TanStack table with the SelectionFeature, paged 2 rows per page ──────────────
+// ── A real TanStack (v9) table with the grid's selection feature, paged 2 rows per page ──
+// State lives in the table's own atoms (uncontrolled); paging goes through TanStack's API.
 function makeTable({ selectMode = 'page', isRowSelectable } = {}) {
     const data = [1, 2, 3, 4, 5].map((id) => ({ id, name: `R${id}` }));
-    let state;
-    const table = createTable({
-        _features: [SelectionFeature],
+    const table = constructTable({
+        features: tableFeatures({ coreReactivityFeature, rowPaginationFeature, paginatedRowModel: createPaginatedRowModel(), gridSelectionFeature: SelectionFeature }),
         data,
         columns: [{ accessorKey: 'name' }],
         getRowId: (r) => String(r.id),
-        getCoreRowModel: getCoreRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
-        renderFallbackValue: null,
-        onStateChange: () => {},
-        state: {},
+        initialState: { pagination: { pageIndex: 0, pageSize: 2 } },
         enableAdvanceSelection: true,
         selectMode,
         isRowSelectable,
-        onSelectionStateChange: (u) => set({ selectionState: typeof u === 'function' ? u(state.selectionState) : u }),
     });
-    const set = (patch) => {
-        state = { ...state, ...patch };
-        table.setOptions((prev) => ({ ...prev, state }));
+    return {
+        table,
+        goToPage: (pageIndex) => table.setPageIndex(pageIndex),
+        ids: () => [...table.atoms.selectionState.get().ids].sort(),
     };
-    state = { ...table.initialState, pagination: { pageIndex: 0, pageSize: 2 } };
-    set({});
-    return { table, goToPage: (pageIndex) => set({ pagination: { pageIndex, pageSize: 2 } }), ids: () => [...state.selectionState.ids].sort() };
 }
 
 test('page mode: the header checkbox adds this page and keeps rows picked on other pages', () => {
@@ -98,11 +97,7 @@ test('getIsRowSelected / getSelectedRows agree with the ids (Set lookup)', () =>
 
 // ── Client filter matching ────────────────────────────────────────────────────────────
 function rowsFor(columns, data) {
-    const table = createTable({
-        data, columns, getCoreRowModel: getCoreRowModel(), renderFallbackValue: null,
-        onStateChange: () => {}, state: {},
-    });
-    table.setOptions((p) => ({ ...p, state: table.initialState }));
+    const table = constructTable({ features: tableFeatures({ coreReactivityFeature }), data, columns });
     return table.getCoreRowModel().rows;
 }
 const match = (row, columnId, operator, value) => matchesCustomColumnFilters(row, [{ id: 'f', columnId, operator, value }]);

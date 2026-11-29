@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const {
     resolveScrollLayout,
     DEFAULT_MAX_HEIGHT,
-} = require('../dist/cjs/components/grid/scroll-layout.js');
+} = require('../dist/esm/components/grid/scroll-layout.js');
 
 test('auto height by default — no bound, no scroll viewport', () => {
     const r = resolveScrollLayout({});

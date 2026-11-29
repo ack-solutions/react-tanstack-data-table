@@ -6,17 +6,8 @@
  * replaced by `dayjs` (lightweight pass). Shared types now live in
  * `../types/filter.types`.
  */
-import {
-    Table,
-    TableFeature,
-    RowData,
-    Updater,
-    functionalUpdate,
-    makeStateUpdater,
-    RowModel,
-    Row,
-    getFilteredRowModel as getDefaultFilter,
-} from '@tanstack/react-table';
+import { createFilteredRowModel, functionalUpdate, makeStateUpdater, tableMemo } from '@tanstack/react-table';
+import type { Row, RowData, RowModel, TableFeature, TableFeatures, Updater } from '@tanstack/react-table';
 import dayjs from 'dayjs';
 
 import type { ColumnFilterRule, ColumnFilterState } from '../types/filter.types';
@@ -27,86 +18,92 @@ export interface ColumnFilterOptions {
     onColumnFilterApply?: (state: ColumnFilterState) => void;
 }
 
+export interface ColumnFilterInstance {
+    setColumnFilterState: (updater: Updater<ColumnFilterState> | ColumnFilterState) => void;
+    addPendingColumnFilter: (columnId: string, operator: string, value: any) => void;
+    updatePendingColumnFilter: (filterId: string, updates: Partial<ColumnFilterRule>) => void;
+    removePendingColumnFilter: (filterId: string) => void;
+    clearAllPendingColumnFilters: () => void;
+    setPendingFilterLogic: (logic: 'AND' | 'OR') => void;
+    applyPendingColumnFilters: () => void;
+    resetColumnFilter: () => void;
+    addColumnFilter: (columnId: string, operator: string, value: any) => void;
+    updateColumnFilter: (filterId: string, updates: Partial<ColumnFilterRule>) => void;
+    removeColumnFilter: (filterId: string) => void;
+    clearAllColumnFilters: () => void;
+    setFilterLogic: (logic: 'AND' | 'OR') => void;
+    getActiveColumnFilters: () => ColumnFilterRule[];
+    getPendingColumnFilters: () => ColumnFilterRule[];
+    getColumnFilterState: () => ColumnFilterState;
+}
+
 declare module '@tanstack/react-table' {
-    interface TableState {
-        columnFilter: ColumnFilterState;
+    interface Plugins {
+        gridColumnFilterFeature: TableFeature;
+    }
+    interface TableState_FeatureMap {
+        gridColumnFilterFeature: { columnFilter: ColumnFilterState };
     }
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    interface TableOptionsResolved<TData extends RowData> {
-        enableAdvanceColumnFilter?: boolean;
-        onColumnFilterChange?: (updater: Updater<ColumnFilterState>) => void;
-        onColumnFilterApply?: (state: ColumnFilterState) => void;
+    interface TableOptions_FeatureMap<in out TFeatures extends TableFeatures, in out TData extends RowData> {
+        gridColumnFilterFeature: ColumnFilterOptions;
     }
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    interface Table<TData extends RowData> {
-        setColumnFilterState: (updater: Updater<ColumnFilterState> | ColumnFilterState) => void;
-        addPendingColumnFilter: (columnId: string, operator: string, value: any) => void;
-        updatePendingColumnFilter: (filterId: string, updates: Partial<ColumnFilterRule>) => void;
-        removePendingColumnFilter: (filterId: string) => void;
-        clearAllPendingColumnFilters: () => void;
-        setPendingFilterLogic: (logic: 'AND' | 'OR') => void;
-        applyPendingColumnFilters: () => void;
-        resetColumnFilter: () => void;
-        addColumnFilter: (columnId: string, operator: string, value: any) => void;
-        updateColumnFilter: (filterId: string, updates: Partial<ColumnFilterRule>) => void;
-        removeColumnFilter: (filterId: string) => void;
-        clearAllColumnFilters: () => void;
-        setFilterLogic: (logic: 'AND' | 'OR') => void;
-        getActiveColumnFilters: () => ColumnFilterRule[];
-        getPendingColumnFilters: () => ColumnFilterRule[];
-        getColumnFilterState: () => ColumnFilterState;
+    interface Table_FeatureMap<in out TFeatures extends TableFeatures, in out TData extends RowData> {
+        gridColumnFilterFeature: ColumnFilterInstance;
     }
 }
 
 const makeFilterId = () => `filter_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
-export const ColumnFilterFeature: TableFeature<any> = {
-    getInitialState: (state): { columnFilter: ColumnFilterState } => ({
+export const ColumnFilterFeature: TableFeature = {
+    getInitialState: (state: any) => ({
         columnFilter: { filters: [], logic: 'AND', pendingFilters: [], pendingLogic: 'AND' },
         ...state,
     }),
 
-    getDefaultOptions: <TData extends RowData>(table: Table<TData>): ColumnFilterOptions => ({
+    getDefaultTableOptions: (table: any) => ({
         enableAdvanceColumnFilter: true,
-        onColumnFilterChange: makeStateUpdater('columnFilter', table),
+        onColumnFilterChange: makeStateUpdater('columnFilter' as any, table),
         onColumnFilterApply: () => undefined,
-    } as ColumnFilterOptions),
+    }) as any,
 
-    createTable: <TData extends RowData>(table: Table<TData>): void => {
-        table.setColumnFilterState = (updater) => {
+    // Internals use `any`: the table's type depends on the features registered with it.
+    constructTableAPIs: (table: any): void => {
+        table.setColumnFilterState = (updater: Updater<ColumnFilterState> | ColumnFilterState) => {
             if (!table.options.enableAdvanceColumnFilter) return;
             const safeUpdater: Updater<ColumnFilterState> = (old) => functionalUpdate(updater, old);
             return table.options.onColumnFilterChange?.(safeUpdater);
         };
 
         // Pending (draft) filters
-        table.addPendingColumnFilter = (columnId, operator, value) => {
+        table.addPendingColumnFilter = (columnId: string, operator: string, value: any) => {
             if (!table.options.enableAdvanceColumnFilter) return;
-            table.setColumnFilterState((old) => ({
+            table.setColumnFilterState((old: ColumnFilterState) => ({
                 ...old,
                 pendingFilters: [...old.pendingFilters, { id: makeFilterId(), columnId, operator, value }],
             }));
         };
 
-        table.updatePendingColumnFilter = (filterId, updates) => {
+        table.updatePendingColumnFilter = (filterId: string, updates: Partial<ColumnFilterRule>) => {
             if (!table.options.enableAdvanceColumnFilter) return;
-            table.setColumnFilterState((old) => ({
+            table.setColumnFilterState((old: ColumnFilterState) => ({
                 ...old,
-                pendingFilters: old.pendingFilters.map((f) => (f.id === filterId ? { ...f, ...updates } : f)),
+                pendingFilters: old.pendingFilters.map((f: ColumnFilterRule) => (f.id === filterId ? { ...f, ...updates } : f)),
             }));
         };
 
-        table.removePendingColumnFilter = (filterId) => {
+        table.removePendingColumnFilter = (filterId: string) => {
             if (!table.options.enableAdvanceColumnFilter) return;
-            table.setColumnFilterState((old) => ({
+            table.setColumnFilterState((old: ColumnFilterState) => ({
                 ...old,
-                pendingFilters: old.pendingFilters.filter((f) => f.id !== filterId),
+                pendingFilters: old.pendingFilters.filter((f: ColumnFilterRule) => f.id !== filterId),
             }));
         };
 
         table.clearAllPendingColumnFilters = () => {
             if (!table.options.enableAdvanceColumnFilter) return;
-            table.setColumnFilterState((old) => ({ ...old, pendingFilters: [] }));
+            table.setColumnFilterState((old: ColumnFilterState) => ({ ...old, pendingFilters: [] }));
         };
 
         table.resetColumnFilter = () => {
@@ -116,14 +113,14 @@ export const ColumnFilterFeature: TableFeature<any> = {
             table.options.onColumnFilterApply?.(newState);
         };
 
-        table.setPendingFilterLogic = (logic) => {
+        table.setPendingFilterLogic = (logic: 'AND' | 'OR') => {
             if (!table.options.enableAdvanceColumnFilter) return;
-            table.setColumnFilterState((old) => ({ ...old, pendingLogic: logic }));
+            table.setColumnFilterState((old: ColumnFilterState) => ({ ...old, pendingLogic: logic }));
         };
 
         table.applyPendingColumnFilters = () => {
             if (!table.options.enableAdvanceColumnFilter) return;
-            table.setColumnFilterState((old) => {
+            table.setColumnFilterState((old: ColumnFilterState) => {
                 const newState = { ...old, filters: [...old.pendingFilters], logic: old.pendingLogic };
                 setTimeout(() => table.options.onColumnFilterApply?.(newState), 0);
                 return newState;
@@ -131,43 +128,43 @@ export const ColumnFilterFeature: TableFeature<any> = {
         };
 
         // Active filters (direct)
-        table.addColumnFilter = (columnId, operator, value) => {
+        table.addColumnFilter = (columnId: string, operator: string, value: any) => {
             if (!table.options.enableAdvanceColumnFilter) return;
-            table.setColumnFilterState((old) => ({
+            table.setColumnFilterState((old: ColumnFilterState) => ({
                 ...old,
                 filters: [...old.filters, { id: makeFilterId(), columnId, operator, value }],
             }));
         };
 
-        table.updateColumnFilter = (filterId, updates) => {
+        table.updateColumnFilter = (filterId: string, updates: Partial<ColumnFilterRule>) => {
             if (!table.options.enableAdvanceColumnFilter) return;
-            table.setColumnFilterState((old) => ({
+            table.setColumnFilterState((old: ColumnFilterState) => ({
                 ...old,
-                filters: old.filters.map((f) => (f.id === filterId ? { ...f, ...updates } : f)),
+                filters: old.filters.map((f: ColumnFilterRule) => (f.id === filterId ? { ...f, ...updates } : f)),
             }));
         };
 
-        table.removeColumnFilter = (filterId) => {
+        table.removeColumnFilter = (filterId: string) => {
             if (!table.options.enableAdvanceColumnFilter) return;
-            table.setColumnFilterState((old) => ({ ...old, filters: old.filters.filter((f) => f.id !== filterId) }));
+            table.setColumnFilterState((old: ColumnFilterState) => ({ ...old, filters: old.filters.filter((f: ColumnFilterRule) => f.id !== filterId) }));
         };
 
         table.clearAllColumnFilters = () => {
             if (!table.options.enableAdvanceColumnFilter) return;
-            table.setColumnFilterState((old) => ({ ...old, filters: [] }));
+            table.setColumnFilterState((old: ColumnFilterState) => ({ ...old, filters: [] }));
         };
 
-        table.setFilterLogic = (logic) => {
+        table.setFilterLogic = (logic: 'AND' | 'OR') => {
             if (!table.options.enableAdvanceColumnFilter) return;
-            table.setColumnFilterState((old) => ({ ...old, logic }));
+            table.setColumnFilterState((old: ColumnFilterState) => ({ ...old, logic }));
         };
 
         // Getters
-        table.getActiveColumnFilters = () =>
-            table.getState().columnFilter.filters.filter((f) => f.columnId && f.operator);
-        table.getPendingColumnFilters = () =>
-            table.getState().columnFilter.pendingFilters.filter((f) => f.columnId && f.operator);
-        table.getColumnFilterState = () => table.getState().columnFilter;
+        const current = (): ColumnFilterState =>
+            table.atoms.columnFilter?.get() ?? { filters: [], logic: 'AND', pendingFilters: [], pendingLogic: 'AND' };
+        table.getActiveColumnFilters = () => current().filters.filter((f) => f.columnId && f.operator);
+        table.getPendingColumnFilters = () => current().pendingFilters.filter((f) => f.columnId && f.operator);
+        table.getColumnFilterState = current;
     },
 };
 
@@ -183,7 +180,7 @@ export function matchesCustomColumnFilters(
 
     // Cells by column id (memoised per row by TanStack) — O(1) per rule instead of scanning
     // every cell of every row for every rule.
-    const cellsById = typeof row._getAllCellsByColumnId === 'function' ? row._getAllCellsByColumnId() : null;
+    const cellsById = typeof row.getAllCellsByColumnId === 'function' ? row.getAllCellsByColumnId() : null;
     const test = (filter: ColumnFilterRule): boolean => {
         let columnValue: any;
         let columnType = filter.columnType || 'text';
@@ -206,38 +203,58 @@ export function matchesCustomColumnFilters(
     return logic === 'AND' ? activeFilters.every(test) : activeFilters.some(test);
 }
 
-export const getCombinedFilteredRowModel = <TData,>() => {
-    return (table: Table<TData>) => (): RowModel<TData> => {
-        if (table.options.manualFiltering) {
-            return table.getCoreRowModel();
-        }
-
-        const baseFilteredModel = getDefaultFilter<TData>()(table)();
-        const { filters, logic } = table.getState().columnFilter ?? { filters: [], logic: 'AND' };
-
-        if (!filters.length || !table.options.enableAdvanceColumnFilter) {
-            return baseFilteredModel;
-        }
-
-        // Tree-aware: keep a row if it OR any descendant matches, so a matching child
-        // isn't lost when its parent doesn't match (the kept branch shows in full).
-        const matchesOrDescendant = (row: any): boolean =>
-            matchesCustomColumnFilters(row, filters, logic) ||
-            (Array.isArray(row.subRows) && row.subRows.length > 0 && row.subRows.some(matchesOrDescendant));
-        const filteredRows = baseFilteredModel.rows.filter(matchesOrDescendant);
-
-        const flatRows: Row<TData>[] = [];
-        const rowsById: Record<string, Row<TData>> = {};
-        const addRow = (row: Row<TData>) => {
-            flatRows.push(row);
-            rowsById[row.id] = row;
-            row.subRows?.forEach(addRow);
-        };
-        filteredRows.forEach(addRow);
-
-        return { rows: filteredRows, flatRows, rowsById };
+/**
+ * The grid's filtered row model: TanStack's own (quick search / global filter) and then the
+ * rule builder's filters. Register it as the `filteredRowModel` slot.
+ */
+export const createCombinedFilteredRowModel = () => {
+    const base = createFilteredRowModel();
+    return (_table: any) => {
+        const table = _table;
+        const baseModel = base(table);
+        return tableMemo({
+            feature: 'gridColumnFilterFeature' as any,
+            table,
+            fnName: 'table.getFilteredRowModel',
+            memoDeps: () => [
+                table.options.manualFiltering,
+                table.options.manualFiltering ? table.getCoreRowModel() : baseModel(),
+                table.atoms.columnFilter?.get(),
+                table.options.enableAdvanceColumnFilter,
+            ],
+            fn: (): RowModel<any, any> => combinedFilteredRowModel(table, baseModel),
+        });
     };
 };
+
+function combinedFilteredRowModel(table: any, baseModel: () => RowModel<any, any>): RowModel<any, any> {
+    if (table.options.manualFiltering) return table.getCoreRowModel();
+
+    const baseFilteredModel = baseModel();
+    const { filters, logic } = table.atoms.columnFilter?.get() ?? { filters: [], logic: 'AND' };
+
+    if (!filters.length || !table.options.enableAdvanceColumnFilter) {
+        return baseFilteredModel;
+    }
+
+    // Tree-aware: keep a row if it OR any descendant matches, so a matching child
+    // isn't lost when its parent doesn't match (the kept branch shows in full).
+    const matchesOrDescendant = (row: any): boolean =>
+        matchesCustomColumnFilters(row, filters, logic) ||
+        (Array.isArray(row.subRows) && row.subRows.length > 0 && row.subRows.some(matchesOrDescendant));
+    const filteredRows = baseFilteredModel.rows.filter(matchesOrDescendant);
+
+    const flatRows: Row<any, any>[] = [];
+    const rowsById: Record<string, Row<any, any>> = {};
+    const addRow = (row: Row<any, any>) => {
+        flatRows.push(row);
+        rowsById[row.id] = row;
+        row.subRows?.forEach(addRow);
+    };
+    filteredRows.forEach(addRow);
+
+    return { rows: filteredRows, flatRows, rowsById };
+}
 
 const isBlank = (v: any) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
 // Empty cells compare as '' (not the words "null" / "undefined").

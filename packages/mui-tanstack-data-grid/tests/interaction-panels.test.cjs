@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { React, DataTable, render, fireEvent, act, cleanup, screen, columnText } = h;
-const { GridColumnsPanel, GridFilterPanel, useGridApi } = require('../dist/cjs/index.js');
+const { GridColumnsPanel, GridFilterPanel, useGridApi } = require('../dist/esm/index.js');
 test.afterEach(() => cleanup());
 
 const data = [

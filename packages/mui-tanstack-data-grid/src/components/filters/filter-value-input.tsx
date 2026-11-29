@@ -4,7 +4,7 @@
  * peer dep — the value is an ISO string `dayjs` parses); number/text → TextField.
  */
 import { Box, Checkbox, FormControl, InputLabel, ListItemText, MenuItem, Select, Stack, TextField } from '@mui/material';
-import type { Column } from '@tanstack/react-table';
+import type { ColumnOf } from '../../types/tanstack.types';
 import type { ReactElement } from 'react';
 
 import { getColumnOptions, getColumnType, getCustomFilterComponent } from '../../utils/column-helpers';
@@ -12,15 +12,15 @@ import type { ColumnFilterRule } from '../../types/filter.types';
 import { useLocaleText } from '../../locale/locale-context';
 import { textFieldInnerProps } from '../../utils/mui-compat';
 
-export interface FilterValueInputProps<T> {
+export interface FilterValueInputProps<T extends Record<string, any>> {
     filter: ColumnFilterRule;
-    column: Column<T, any>;
+    column: ColumnOf<T, any>;
     onValueChange: (value: any) => void;
 }
 
 const sx = { flex: 1, minWidth: 150 };
 
-export function FilterValueInput<T>({ filter, column, onValueChange }: FilterValueInputProps<T>): ReactElement {
+export function FilterValueInput<T extends Record<string, any>>({ filter, column, onValueChange }: FilterValueInputProps<T>): ReactElement {
     const locale = useLocaleText();
     const columnType = getColumnType(column);
     const Custom = getCustomFilterComponent(column);

@@ -37,9 +37,12 @@ export const XLSX_MISSING_MESSAGE =
  * error (so a consumer who clicked "Export to Excel" without the peer sees a message,
  * not a raw module-resolution rejection). Only invoked on the Excel export path.
  */
-export async function loadXlsx(): Promise<XlsxWriteApi> {
+export async function loadXlsx(
+    // Injectable for tests: an ESM `import()` can't be faked by patching the CJS resolver.
+    importXlsx: () => Promise<unknown> = () => import('xlsx'),
+): Promise<XlsxWriteApi> {
     try {
-        return (await import('xlsx')) as unknown as XlsxWriteApi;
+        return (await importXlsx()) as XlsxWriteApi;
     } catch {
         throw new Error(XLSX_MISSING_MESSAGE);
     }

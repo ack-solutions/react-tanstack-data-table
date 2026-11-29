@@ -4,8 +4,8 @@
  * via dynamic `import()` inside the Excel branch, so it's not pulled into the
  * initial bundle and only loads when an Excel export actually runs.
  */
-import type { Table } from '@tanstack/react-table';
 
+import type { TableOf } from '../types/tanstack.types';
 import type { SelectionState } from '../types/selection.types';
 import type { ExcelWriter, ExportPhase, ServerExportResult } from '../types/export.types';
 import { writeXlsxBytes } from './export/serialize';
@@ -129,7 +129,7 @@ function normalizeExportValue(value: any): any {
 }
 
 /** Client export: selected rows if any, else filtered rows; visible non-hidden columns. */
-export async function exportClientData<TData>(table: Table<TData>, options: ExportOptions): Promise<void> {
+export async function exportClientData<TData extends Record<string, any>>(table: TableOf<TData>, options: ExportOptions): Promise<void> {
     const { format, filename, onProgress, onComplete, onError, onStateChange, signal, sanitizeCSV = true, excelWriter } = options;
     try {
         throwIfExportCancelled(signal);
@@ -186,7 +186,7 @@ export async function exportClientData<TData>(table: Table<TData>, options: Expo
 }
 
 /** Server export: chunked fetch (or direct blob/fileUrl), then build the file. */
-export async function exportServerData<TData>(table: Table<TData>, options: ServerExportOptions): Promise<void> {
+export async function exportServerData<TData extends Record<string, any>>(table: TableOf<TData>, options: ServerExportOptions): Promise<void> {
     const {
         format, filename, fetchData, currentFilters, selection,
         onProgress, onComplete, onError, onStateChange, signal,

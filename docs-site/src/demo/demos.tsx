@@ -4,7 +4,7 @@ import { ThemeProvider, createTheme } from '@mui/material/styles';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import DeleteOutline from '@mui/icons-material/DeleteOutline';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
-import type { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef } from '@ackplus/mui-tanstack-data-grid';
 import { DataTable, GridColumnsPanel, GridFilterPanel, createRowPinAction, type DataTableApi } from '@ackplus/mui-tanstack-data-grid';
 
 import { columns, users, makeUsers } from './sample';

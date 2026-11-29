@@ -3,7 +3,7 @@
 // mergeSx flattens (MUI does not); joinClassNames drops falsy and never emits "".
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { resolveSlotProps, mergeSx, joinClassNames, pickDomProps } = require('../dist/cjs/components/grid/slot-utils.js');
+const { resolveSlotProps, mergeSx, joinClassNames, pickDomProps } = require('../dist/esm/components/grid/slot-utils.js');
 
 test('pickDomProps keeps data-*/aria-*/global attrs/handlers and drops config-style keys', () => {
     const onClick = () => {};

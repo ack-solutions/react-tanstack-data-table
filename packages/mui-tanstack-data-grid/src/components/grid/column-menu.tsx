@@ -29,15 +29,15 @@ import MoreVertOutlined from '@mui/icons-material/MoreVertOutlined';
 import { Badge, Box, Divider, IconButton, ListItemIcon, ListItemText, Menu, MenuItem } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useState, type ComponentType, type MouseEvent, type ReactElement } from 'react';
-import type { Column } from '@tanstack/react-table';
+import type { ColumnOf } from '../../types/tanstack.types';
 
 import type { UseDataTableResult } from '../../core/use-data-table';
 import { isColumnFilterable } from '../../utils/column-helpers';
 import { useLocaleText } from '../../locale/locale-context';
 import { menuListProps } from '../../utils/mui-compat';
 
-export interface ColumnMenuProps<T> {
-    column: Column<T, unknown>;
+export interface ColumnMenuProps<T extends Record<string, any>> {
+    column: ColumnOf<T, unknown>;
     engine: UseDataTableResult<T>;
     /** Mirrors the table prop; gates the Hide item (needs `column.getCanHide()` too). */
     enableColumnVisibility?: boolean;
@@ -59,7 +59,7 @@ export interface ColumnMenuProps<T> {
     icon?: ComponentType<any>;
 }
 
-export function ColumnMenu<T>({
+export function ColumnMenu<T extends Record<string, any>>({
     column,
     engine,
     enableColumnVisibility,
@@ -78,7 +78,7 @@ export function ColumnMenu<T>({
     const sorted = column.getIsSorted(); // 'asc' | 'desc' | false
     const canHide = !!enableColumnVisibility && column.getCanHide();
     const canPin = !!enableColumnPinning && column.getCanPin();
-    const pinned = column.getIsPinned(); // 'left' | 'right' | false
+    const pinned = (({ start: 'left', end: 'right' } as any)[column.getIsPinned() as any] ?? false); // 'left' | 'right' | false
     const canFilter = !!enableColumnFilter && isColumnFilterable(column);
     const canManageColumns = !!enableColumnsPanel;
     // Built-in columns (`_selection`, …) are never grouped.
@@ -123,7 +123,7 @@ export function ColumnMenu<T>({
     if (sorted) {
         sortGroup.push(
             // Per-column: remove only THIS column's sort (preserves shift-click multi-sort on others).
-            <MenuItem key="sort-clear" onClick={(e) => run(e, () => api.sorting.setSorting(engine.table.getState().sorting.filter((s) => s.id !== column.id)))}>
+            <MenuItem key="sort-clear" onClick={(e) => run(e, () => api.sorting.setSorting((engine.table.getState().sorting ?? []).filter((s) => s.id !== column.id)))}>
                 <ListItemIcon><ClearOutlined fontSize="small" /></ListItemIcon>
                 <ListItemText>{locale.columnMenuClearSort}</ListItemText>
             </MenuItem>,

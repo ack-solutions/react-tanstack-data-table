@@ -113,8 +113,6 @@ export interface DataTableLocaleText {
     groupRowCount: (count: number) => string;
     /** Accessible name of a group row's checkbox (selects every row in the group). */
     selectGroup: string;
-    /** @deprecated Autosize was removed from the column menu (still available via double-click on the resize handle). */
-    columnMenuAutosize: string;
 
     // Pagination
     paginationRowsPerPage: string;

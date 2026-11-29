@@ -6,7 +6,7 @@
  *   server-file  — server builds the file; client downloads `{ blob } | { fileUrl }`.
  *   server-async — server enqueues a job; client polls until a `{ fileUrl }` is ready.
  */
-import type { Row, Table } from '@tanstack/react-table';
+import type { RowOf, TableOf } from '../../types/tanstack.types';
 
 import type {
     ExportJobRef,
@@ -28,7 +28,7 @@ import { buildExportRequest, type BuildExportRequestOptions } from './request';
 import { createTextSink, type ExportSinkHandle } from './sink';
 import { buildXlsxBlob, csvHeaderLine, csvRowLine, recordsToCSV, CSV_MIME, XLSX_MIME } from './serialize';
 
-export interface RunExportCallbacks<T = any> {
+export interface RunExportCallbacks<T extends Record<string, any> = any> {
     /** Page rows for `client`/`server-data` fallback (wraps the grid's data fetch). */
     fetchPage?: FetchPage;
     /** Streaming row source for `server-data`. */
@@ -39,7 +39,7 @@ export interface RunExportCallbacks<T = any> {
     onExportPoll?: (job: ExportJobRef, signal?: AbortSignal) => Promise<import('../../types/export.types').ExportJobStatus>;
 }
 
-export interface RunExportOptions<T = any> extends RunExportCallbacks<T> {
+export interface RunExportOptions<T extends Record<string, any> = any> extends RunExportCallbacks<T> {
     mode: ExportMode;
     request: BuildExportRequestOptions;
     /** Whether grid data lives on the client (`'client'`) or the server (`'server'`). */
@@ -78,7 +78,7 @@ function resolvedFilename(base: string, format: ExportRequest['format']): string
     return `${base}.${format === 'excel' ? 'xlsx' : 'csv'}`;
 }
 
-function getRawFromTableRow(col: ResolvedExportColumn, row: Row<any>): any {
+function getRawFromTableRow<T extends Record<string, any>>(col: ResolvedExportColumn, row: RowOf<T>): any {
     try {
         return row.getValue(col.id);
     } catch {
@@ -158,7 +158,7 @@ async function writeXlsx(opts: RunExportOptions, produce: BatchProducer, getTota
 
 // ── modes ───────────────────────────────────────────────────────────────────
 
-function isServerExportRowsResult<T>(result: unknown): result is { data: T[]; total?: number } {
+function isServerExportRowsResult<T extends Record<string, any>>(result: unknown): result is { data: T[]; total?: number } {
     return !!result && typeof result === 'object' && Array.isArray((result as { data?: unknown }).data);
 }
 
@@ -167,7 +167,7 @@ function isServerExportRowsResult<T>(result: unknown): result is { data: T[]; to
  * `row.id` via `generateRowId`). `index` is the row's position in the whole export, so rows
  * without a real id (positional `row-<n>` fallback) can't be matched reliably across pages.
  */
-function makeSelectionMatcher<T>(table: Table<T>, selection: SelectionState): { matches: (row: any, index: number) => boolean; found: Set<string> } {
+function makeSelectionMatcher<T extends Record<string, any>>(table: TableOf<T>, selection: SelectionState): { matches: (row: any, index: number) => boolean; found: Set<string> } {
     const ids = new Set((selection.ids ?? []).map(String));
     const getRowId = (table as any).options?.getRowId as ((row: any, index: number) => string) | undefined;
     const idOf = (row: any, index: number) => String(getRowId ? getRowId(row, index) : generateRowId(row, index, 'id'));
@@ -190,7 +190,7 @@ function assertTotal(opts: RunExportOptions, received: number, total: number | u
     }
 }
 
-async function runClientOrServerData<T>(table: Table<T>, opts: RunExportOptions<T>): Promise<void> {
+async function runClientOrServerData<T extends Record<string, any>>(table: TableOf<T>, opts: RunExportOptions<T>): Promise<void> {
     const { request, columns } = buildExportRequest(table, opts.request);
     if (columns.length === 0) throw new Error('No exportable columns');
     opts.onStateChange?.({ phase: 'fetching' });
@@ -278,7 +278,7 @@ async function runClientOrServerData<T>(table: Table<T>, opts: RunExportOptions<
             return;
         }
         // client in-memory rows
-        const rows: Row<T>[] =
+        const rows: RowOf<T>[] =
             request.scope === 'selected' && (table as any).getSelectedRows
                 ? (table as any).getSelectedRows()
                 : table.getFilteredRowModel().rows;
@@ -310,7 +310,7 @@ async function downloadServerResult(result: ServerExportResult, opts: RunExportO
     throw new Error('Server export returned an unsupported result for this mode');
 }
 
-async function runServerFile<T>(table: Table<T>, opts: RunExportOptions<T>): Promise<void> {
+async function runServerFile<T extends Record<string, any>>(table: TableOf<T>, opts: RunExportOptions<T>): Promise<void> {
     if (!opts.onServerExport) throw new Error("server-file export requires an 'onServerExport' handler");
     const { request } = buildExportRequest(table, opts.request);
     const fallbackName = resolvedFilename(opts.request.filename, request.format);
@@ -327,7 +327,7 @@ async function runServerFile<T>(table: Table<T>, opts: RunExportOptions<T>): Pro
     opts.onComplete?.({ success: true, filename: fallbackName, totalRows: total });
 }
 
-async function runServerAsync<T>(table: Table<T>, opts: RunExportOptions<T>): Promise<void> {
+async function runServerAsync<T extends Record<string, any>>(table: TableOf<T>, opts: RunExportOptions<T>): Promise<void> {
     if (!opts.onServerExport) throw new Error("server-async export requires an 'onServerExport' handler");
     const { request } = buildExportRequest(table, opts.request);
     const fallbackName = resolvedFilename(opts.request.filename, request.format);
@@ -380,7 +380,7 @@ async function pollAndDownload(opts: RunExportOptions, job: ExportJobRef, fallba
 }
 
 /** Single entry point — builds the request, opens the sink (gesture-safe), dispatches by mode. */
-export async function runExport<T>(table: Table<T>, opts: RunExportOptions<T>): Promise<void> {
+export async function runExport<T extends Record<string, any>>(table: TableOf<T>, opts: RunExportOptions<T>): Promise<void> {
     try {
         throwIfAborted(opts.signal);
         opts.onStateChange?.({ phase: 'starting' });

@@ -19,14 +19,16 @@ A lightweight, fully-featured React **data grid** built on the headless **TanSta
 ## Install
 
 ```bash
-npm install @ackplus/mui-tanstack-data-grid
+npm install @ackplus/mui-tanstack-data-grid @tanstack/react-table@9
 ```
 
 Published on npm. Docs: https://ack-solutions.github.io/react-tanstack-data-table/docs/ ·
 [Changelog](https://ack-solutions.github.io/react-tanstack-data-table/docs/changelog) ·
 [Releases](https://github.com/ack-solutions/react-tanstack-data-table/releases)
 
-Works with **MUI 5, 6, 7 and 9** (Material UI has no v8) and **React 18 / 19**; CI tests every one.
+Works with **MUI 7 and 9** (Material UI has no v8), **React 18 / 19** and **TanStack Table 9**; needs
+**Node 20+**. CI tests every combination. On MUI 5 or 6, use 1.x (`@ackplus/mui-tanstack-data-grid@1`);
+see the [1.x → 2.0 migration guide](https://ack-solutions.github.io/react-tanstack-data-table/docs/migration#from-1x-to-20).
 
 ### Excel export: the optional `xlsx` peer, or your own writer
 
@@ -66,35 +68,31 @@ put the npm `0.18.5` advisories on every consumer, including ones that never exp
 
 ## Module formats & build
 
-Shipped as a **dual ESM + CommonJS** package, tree-shakeable, with types:
+Since 2.0 the package is **ESM-only** (like TanStack Table 9), tree-shakeable, with types:
 
 | Resolved via | Path | Used by |
 | --- | --- | --- |
-| `exports.import` + `module` | `dist/esm/index.js` | bundlers (Vite, webpack, Rollup, esbuild, Next.js) — ESM, tree-shaken |
-| `exports.require` + `main` | `dist/cjs/index.js` | Node `require`, Jest, older toolchains |
+| `exports.default` + `module` | `dist/esm/index.js` | bundlers (Vite, webpack, Rollup, esbuild, Next.js) and Node's ESM loader |
 | `exports.types` + `types` | `dist/types/index.d.ts` | TypeScript |
 
-The root package stays `"type": "commonjs"` and carries `"sideEffects": false`.
+The package is `"type": "module"` and carries `"sideEffects": false`. Node 20.19+ / 22.12+ can also
+`require()` it (require of ESM).
 
 ### How the build works
 
-`pnpm build` runs three `tsc` passes plus a finalize step:
+`pnpm build` runs two `tsc` passes plus a finalize step:
 
 ```bash
-tsc -p tsconfig.cjs.json     # -> dist/cjs   (module: CommonJS)
 tsc -p tsconfig.esm.json     # -> dist/esm   (module: ES2020)
-tsc -p tsconfig.types.json   # -> dist/types (.d.ts + .d.ts.map only)
+tsc -p tsconfig.types.json   # -> dist/types (.d.ts)
 node scripts/finalize-dist.mjs
 ```
 
-`finalize-dist.mjs` drops a tiny `package.json` into each format dir:
+`finalize-dist.mjs` adds `.js` / `/index.js` to every relative import in `dist/esm` (strict ESM
+resolvers — Node, webpack 5, Next.js — need fully specified paths) and writes
+`dist/esm/package.json` → `{ "type": "module", "sideEffects": false }`.
 
-- `dist/cjs/package.json` → `{ "type": "commonjs", "sideEffects": false }`
-- `dist/esm/package.json` → `{ "type": "module",   "sideEffects": false }`
-
-That marker is what lets the root stay CommonJS while `dist/esm/*.js` is treated as ES modules.
-
-> **Gotcha — both markers must repeat `"sideEffects": false`.** Bundlers resolve `sideEffects` from the
+> **Gotcha — that marker must repeat `"sideEffects": false`.** Bundlers resolve `sideEffects` from the
 > *closest* `package.json` to a module file. They hit `dist/esm/package.json` first; if it omits the flag
 > they fall back to the default ("has side effects"), shadowing the root flag and **silently disabling
 > tree-shaking**. (Verified: with the flag, importing one helper bundles to ~227 B; without it, ~6 KB of
@@ -109,8 +107,7 @@ import Search from '@mui/icons-material/Search';      // ✅ tree-shakeable
 import { Search } from '@mui/icons-material';         // ❌ pulls the whole barrel (~2,100 icons)
 ```
 
-The barrel can't be tree-shaken in the CommonJS build, so it would force every consumer to bundle the
-full icon set. Expose icons as [`slots`](https://ack-solutions.github.io/react-tanstack-data-table/docs/features/toolbar#custom-icons)
+The barrel would force every consumer to bundle the full icon set. Expose icons as [`slots`](https://ack-solutions.github.io/react-tanstack-data-table/docs/features/toolbar#custom-icons)
 so consumers can swap in their own. The repo has no ESLint config, so the rule is enforced by a test —
 `tests/no-barrel-icons.test.cjs` fails the build if a bare `@mui/icons-material` import reappears.
 

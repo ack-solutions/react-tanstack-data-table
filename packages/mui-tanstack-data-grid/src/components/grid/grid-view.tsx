@@ -10,7 +10,8 @@
  */
 import { Box, Button, Skeleton } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
-import { flexRender, type Column, type Header, type Row } from '@tanstack/react-table';
+import type { ColumnOf, HeaderOf, RowOf } from '../../types/tanstack.types';
+import { flexRender } from '@tanstack/react-table';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -35,12 +36,12 @@ import { LocaleTextProvider } from '../../locale/locale-context';
 import { DataTableToolbar } from '../toolbar/data-table-toolbar';
 import { BulkActionsToolbar } from '../toolbar/bulk-actions-toolbar';
 
-export interface GridViewProps<T> extends DataTableProps<T> {
+export interface GridViewProps<T extends Record<string, any>> extends DataTableProps<T> {
     engine: UseDataTableResult<T>;
 }
 
 // Stable empty band so list view (which has no pinned bands) doesn't allocate per render.
-const EMPTY_ROWS: Row<any>[] = [];
+const EMPTY_ROWS: never[] = [];
 
 export function GridView<T extends Record<string, any>>(props: GridViewProps<T>): ReactNode {
     const {
@@ -212,8 +213,8 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     // below their size, so wide tables scroll instead of cramming). A pinned, non-fit,
     // or user-sized column (manually resized or auto-fitted) instead holds its exact
     // width — so an auto-fit visibly snaps even under fitToScreen.
-    const flexFor = (column: Column<any, unknown>): string => {
-        const holdWidth = isGrouped || !fitToScreen || column.getIsPinned() || columnSizing[column.id] != null;
+    const flexFor = (column: ColumnOf<T, any>): string => {
+        const holdWidth = isGrouped || !fitToScreen || column.getIsPinned() || columnSizing?.[column.id] != null;
         const sizeVar = columnSizeCssVar(column.id);
         return holdWidth ? `0 0 ${sizeVar}` : `1 0 ${sizeVar}`;
     };
@@ -227,9 +228,9 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     // captures the start size. Only the resized column is frozen — its neighbours keep
     // their share of the spare width, so nothing else moves. The native handler still
     // owns the drag math, `onChange`/`onEnd` mode, touch, and RTL.
-    const beginColumnResize = (e: any, header: Header<any, unknown>) => {
+    const beginColumnResize = (e: any, header: HeaderOf<T, any>) => {
         const column = header.column;
-        const willFlex = fitToScreen && !isGrouped && !column.getIsPinned() && columnSizing[column.id] == null;
+        const willFlex = fitToScreen && !isGrouped && !column.getIsPinned() && columnSizing?.[column.id] == null;
         if (willFlex) {
             const cell = (e.currentTarget as HTMLElement | null)?.closest('[role="columnheader"]') as HTMLElement | null;
             const rendered = cell ? cell.getBoundingClientRect().width : 0;
@@ -247,7 +248,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     // column stopPropagation, so this never fires from them. Composes with `onRowClick` —
     // both run when both are set.
     const rowClickable = !!onRowClick || !!selectOnRowClick;
-    const handleRowClick = (e: any, row: Row<any>) => {
+    const handleRowClick = (e: any, row: RowOf<T>) => {
         if (selectOnRowClick && enableRowSelection && ((table as any).canSelectRow?.(row.id) ?? true)) {
             engine.api.selection.toggleRowSelection(row.id);
         }
@@ -258,7 +259,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     // Pinned edge shadow, `pinnedShadow="scroll"`: track whether content is scrolled under
     // the left (start) / right (end) pinned columns, and expose it as root attributes the
     // CSS keys off. State only changes when a flag flips, so scrolling doesn't re-render.
-    const hasPinnedColumns = table.getLeftLeafColumns().length > 0 || table.getRightLeafColumns().length > 0;
+    const hasPinnedColumns = (table as any).getStartLeafColumns().length > 0 || (table as any).getEndLeafColumns().length > 0;
     const trackScrollEdges = pinnedShadow === 'scroll' && hasPinnedColumns && !listViewActive;
     const [scrollEdges, setScrollEdges] = useState({ start: false, end: false });
     useEffect(() => {
@@ -302,14 +303,14 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
 
     // ── Inline editing ────────────────────────────────────────────────────
     const [editing, setEditing] = useState<{ rowId: string; columnId: string } | null>(null);
-    const isColEditable = (column: Column<any, unknown>, rowObj: any): boolean => {
+    const isColEditable = (column: ColumnOf<T, any>, rowObj: any): boolean => {
         // Tree sub-rows (depth > 0) aren't editable: the local data update walks only the
         // top-level array, so a nested write would silently no-op.
         if ((rowObj.depth ?? 0) > 0) return false;
         const e = (column.columnDef as any).editable;
         return typeof e === 'function' ? !!e(rowObj.original) : !!e;
     };
-    const commitEdit = (rowObj: any, column: Column<any, unknown>, value: any) => {
+    const commitEdit = (rowObj: any, column: ColumnOf<T, any>, value: any) => {
         setEditing(null);
         // Write to the column's accessor field (falling back to id) and compare via the
         // accessor, so columns where id !== accessorKey commit to the right field.
@@ -644,7 +645,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         ));
     };
 
-    const renderRow = (row: Row<T> | undefined, displayIndex: number) => {
+    const renderRow = (row: RowOf<T> | undefined, displayIndex: number) => {
         if (!row) return null;
         const isOdd = displayIndex % 2 === 1;
         const isSelected = table.getIsRowSelected?.(row.id) ?? false;
@@ -868,7 +869,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         getRowClassName, renderDetailPanel, renderListItem, props.getRowActions, props.isRowSelectable,
         props.enableRowSelection, CellSlot, RowSlot, ListItemSlot, DetailPanelSlot,
     ];
-    const renderMemoRow = (row: Row<T> | undefined, displayIndex: number) => {
+    const renderMemoRow = (row: RowOf<T> | undefined, displayIndex: number) => {
         if (!row) return null;
         const focusedCol = kbd.focused.row === displayIndex + 1 ? kbd.focused.col : -1;
         const deps = [
@@ -953,7 +954,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     };
 
     // A pinned band (top or bottom) reuses renderRow with the band's display-index offset.
-    const renderPinnedBand = (bandRows: Row<T>[], startDisplayIndex: number) =>
+    const renderPinnedBand = (bandRows: RowOf<T>[], startDisplayIndex: number) =>
         bandRows.map((row, i) => renderMemoRow(row, startDisplayIndex + i));
 
     const renderAggregation = () => (

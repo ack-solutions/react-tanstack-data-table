@@ -36,7 +36,7 @@ import {
     type Column,
     type ColumnDef,
     type ColumnPinningState,
-} from '@tanstack/react-table';
+} from '@tanstack/react-table-v8'; // the legacy v1 grid's TanStack (v8)
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 // ---------------------------------------------------------------- data model

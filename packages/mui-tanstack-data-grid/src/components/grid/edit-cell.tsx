@@ -8,14 +8,14 @@
  */
 import { MenuItem, Select, TextField } from '@mui/material';
 import { createElement, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
-import type { Column, Row } from '@tanstack/react-table';
+import type { ColumnOf, RowOf } from '../../types/tanstack.types';
 
 import { coerceEditValue } from '../../utils/table-helpers';
 import { textFieldInnerProps } from '../../utils/mui-compat';
 
-export interface EditCellProps<T> {
-    column: Column<T, any>;
-    row: Row<T>;
+export interface EditCellProps<T extends Record<string, any>> {
+    column: ColumnOf<T, any>;
+    row: RowOf<T>;
     initialValue: any;
     align: 'left' | 'center' | 'right';
     onCommit: (value: any) => void;
@@ -31,7 +31,7 @@ export interface EditCellProps<T> {
     autoFocusEditor?: boolean;
 }
 
-export function EditCell<T>({ column, row, initialValue, align, onCommit, onCancel, editMode = 'cell', value: controlledValue, onChange, onEnter, autoFocusEditor = true }: EditCellProps<T>): ReactElement {
+export function EditCell<T extends Record<string, any>>({ column, row, initialValue, align, onCommit, onCancel, editMode = 'cell', value: controlledValue, onChange, onEnter, autoFocusEditor = true }: EditCellProps<T>): ReactElement {
     const def = column.columnDef as any;
     const type = def.type as string | undefined;
     const options = def.options as { label: string; value: any }[] | undefined;

@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { setNestedValue, coerceEditValue } = require('../dist/cjs/utils/table-helpers.js');
+const { setNestedValue, coerceEditValue } = require('../dist/esm/utils/table-helpers.js');
 
 test('setNestedValue — plain key behaves like a shallow spread', () => {
     const row = { id: 1, name: 'Liam' };

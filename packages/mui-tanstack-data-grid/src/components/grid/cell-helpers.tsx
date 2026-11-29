@@ -2,12 +2,12 @@
  * Per-cell helpers shared by the grid's header, body and summary rows: alignment, text
  * wrapping, the pinned-column inline style + theme attributes, and the memoised row.
  */
-import type { Column } from '@tanstack/react-table';
+import type { ColumnOf } from '../../types/tanstack.types';
 import { memo, type CSSProperties, type ReactNode } from 'react';
 
 import { DEFAULT_ACTIONS_COLUMN_ID, DEFAULT_EXPAND_COLUMN_ID, DEFAULT_SELECTION_COLUMN_ID } from '../../types/column.types';
 
-export function getAlign(column: Column<any, unknown>): 'left' | 'center' | 'right' {
+export function getAlign<T extends Record<string, any>>(column: ColumnOf<T, any>): 'left' | 'center' | 'right' {
     return (column.columnDef as any).align ?? 'left';
 }
 
@@ -27,13 +27,13 @@ export function textWrapSx(wrapText: boolean): CSSProperties {
 // Only what pinning NEEDS to work stays inline: sticky + the per-column offset. The
 // visuals (background, edge shadow) are CSS on the root keyed off the attributes below,
 // so a theme can restyle them (see GridRoot). Logical insets auto-flip under RTL.
-export function getPinnedStyle(column: Column<any, unknown>): CSSProperties {
-    const pinned = column.getIsPinned();
+export function getPinnedStyle<T extends Record<string, any>>(column: ColumnOf<T, any>): CSSProperties {
+    const pinned = (({ start: 'left', end: 'right' } as any)[column.getIsPinned() as any] ?? false);
     if (!pinned) return {};
     return {
         position: 'sticky',
-        insetInlineStart: pinned === 'left' ? column.getStart('left') : undefined,
-        insetInlineEnd: pinned === 'right' ? column.getAfter('right') : undefined,
+        insetInlineStart: pinned === 'left' ? column.getStart('start' as any) : undefined,
+        insetInlineEnd: pinned === 'right' ? column.getAfter('end' as any) : undefined,
         zIndex: 'var(--dt-z-pinned)' as unknown as number,
     };
 }
@@ -47,14 +47,14 @@ export const COLUMN_KIND: Record<string, 'selection' | 'expand' | 'actions'> = {
 // Theme hooks on every header/body/summary cell: `data-pinned="left|right"`, and
 // `data-pinned-edge="start|end"` on the last left-pinned / first right-pinned column
 // (the one that draws the edge shadow), plus `data-col-kind` on the built-in columns.
-export function cellAttrs(column: Column<any, unknown>): Record<string, string | undefined> {
-    const pinned = column.getIsPinned();
+export function cellAttrs<T extends Record<string, any>>(column: ColumnOf<T, any>): Record<string, string | undefined> {
+    const pinned = (({ start: 'left', end: 'right' } as any)[column.getIsPinned() as any] ?? false);
     return {
         'data-pinned': pinned || undefined,
         'data-pinned-edge':
-            pinned === 'left' && column.getIsLastColumn('left')
+            pinned === 'left' && column.getIsLastColumn('start' as any)
                 ? 'start'
-                : pinned === 'right' && column.getIsFirstColumn('right')
+                : pinned === 'right' && column.getIsFirstColumn('end' as any)
                     ? 'end'
                     : undefined,
         'data-col-kind': COLUMN_KIND[column.id],

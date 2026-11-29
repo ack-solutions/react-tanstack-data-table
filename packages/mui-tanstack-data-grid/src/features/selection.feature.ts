@@ -1,23 +1,16 @@
 /**
- * Custom Selection feature for TanStack Table.
+ * Custom Selection feature for TanStack Table v9.
  *
- * Adds advanced selection (page vs all, include/exclude semantics) following the
- * official custom-features pattern. Ported from v1 with no behaviour change;
- * `SelectionState`/`SelectMode` now live in `../types/selection.types`.
+ * Advanced selection (page vs all, include/exclude semantics). Replaces TanStack's own
+ * row-selection feature, which the grid doesn't register. State lives in the
+ * `selectionState` atom; the logic is unchanged from 1.x.
  */
-import {
-    Table,
-    TableFeature,
-    RowData,
-    Updater,
-    functionalUpdate,
-    makeStateUpdater,
-    Row,
-} from '@tanstack/react-table';
+import { functionalUpdate, makeStateUpdater } from '@tanstack/react-table';
+import type { Row, RowData, TableFeature, TableFeatures, Updater } from '@tanstack/react-table';
 
 import type { SelectionState, SelectMode } from '../types/selection.types';
 
-export type IsRowSelectableFunction<T = any> = (params: { row: T; id: string }) => boolean;
+export type IsRowSelectableFunction<T extends Record<string, any> = any> = (params: { row: T; id: string }) => boolean;
 
 export interface SelectionOptions {
     enableAdvanceSelection?: boolean;
@@ -31,15 +24,22 @@ export interface SelectionTableState {
 }
 
 declare module '@tanstack/react-table' {
-    // eslint-disable-next-line @typescript-eslint/no-empty-interface
-    interface TableState extends SelectionTableState {}
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-empty-interface
-    interface TableOptionsResolved<TData extends RowData> extends SelectionOptions {}
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars, @typescript-eslint/no-empty-interface
-    interface Table<TData extends RowData> extends SelectionInstance<TData> {}
+    interface Plugins {
+        gridSelectionFeature: TableFeature;
+    }
+    interface TableState_FeatureMap {
+        gridSelectionFeature: SelectionTableState;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    interface TableOptions_FeatureMap<in out TFeatures extends TableFeatures, in out TData extends RowData> {
+        gridSelectionFeature: SelectionOptions;
+    }
+    interface Table_FeatureMap<in out TFeatures extends TableFeatures, in out TData extends RowData> {
+        gridSelectionFeature: SelectionInstance<TFeatures, TData>;
+    }
 }
 
-export interface SelectionInstance<TData extends RowData> {
+export interface SelectionInstance<TFeatures extends TableFeatures, TData extends RowData> {
     setSelectionState: (updater: Updater<SelectionState>) => void;
     /**
      * The header checkbox: no argument toggles; `true` / `false` select / deselect. Same
@@ -59,7 +59,7 @@ export interface SelectionInstance<TData extends RowData> {
     getIsRowSelected: (rowId: string) => boolean;
     getSelectionState: () => SelectionState;
     getSelectedCount: () => number;
-    getSelectedRows: () => Row<TData>[];
+    getSelectedRows: () => Row<TFeatures, TData>[];
     getSelectedRowIds: () => string[];
     canSelectRow: (rowId: string) => boolean;
     /** Select several rows at once (one state update). Respects `isRowSelectable`. */
@@ -68,25 +68,27 @@ export interface SelectionInstance<TData extends RowData> {
     deselectRows: (rowIds: string[]) => void;
 }
 
-export const SelectionFeature: TableFeature<any> = {
-    getInitialState: (state): SelectionTableState => ({
+export const SelectionFeature: TableFeature = {
+    getInitialState: (state: any) => ({
         selectionState: { ids: [], type: 'include', selectMode: 'page' },
         ...state,
     }),
 
-    getDefaultOptions: <TData extends RowData>(table: Table<TData>): SelectionOptions => ({
+    getDefaultTableOptions: (table: any) => ({
         enableAdvanceSelection: true,
         selectMode: 'page',
-        onSelectionStateChange: makeStateUpdater('selectionState', table),
-    } as SelectionOptions),
+        onSelectionStateChange: makeStateUpdater('selectionState' as any, table),
+    }) as any,
 
-    createTable: <TData extends RowData>(table: Table<TData>): void => {
+    // Internals use `any`: the table's type depends on the features registered with it.
+    constructTableAPIs: (table: any): void => {
+        type AnyRow = Row<any, any>;
         // Row grouping: group rows are never selected themselves — a group stands for its rows.
-        const isGrouping = () => ((table.getState() as any).grouping?.length ?? 0) > 0;
-        const leafRows = (rows: Row<TData>[]): Row<TData>[] => {
-            const out: Row<TData>[] = [];
+        const isGrouping = () => (table.atoms.grouping?.get()?.length ?? 0) > 0;
+        const leafRows = (rows: AnyRow[]): AnyRow[] => {
+            const out: AnyRow[] = [];
             for (const row of rows) {
-                if ((row as any).getIsGrouped?.()) out.push(...row.getLeafRows().filter((r) => !(r as any).getIsGrouped?.()));
+                if ((row as any).getIsGrouped?.()) out.push(...row.getLeafRows().filter((r: AnyRow) => !(r as any).getIsGrouped?.()));
                 else out.push(row);
             }
             return out;
@@ -99,14 +101,14 @@ export const SelectionFeature: TableFeature<any> = {
             // Grouped: every underlying row (the filtered rows before grouping), including those
             // inside collapsed groups.
             if (isGrouping()) return table.getFilteredRowModel().rows;
-            return table.getPrePaginationRowModel?.().rows || table.getRowModel().rows;
+            return table.getPrePaginatedRowModel?.().rows || table.getRowModel().rows;
         };
 
         // Total rows for `selectMode="all"`: the underlying rows when grouped (group rows excluded).
         const totalRowCount = () => (isGrouping() && !table.options.manualPagination ? getRowsForSelection().length : table.getRowCount());
 
         // The rows "on this page": a visible group counts as all of its rows.
-        const getPageRows = () => leafRows(table.getPaginationRowModel?.()?.rows || table.getRowModel().rows);
+        const getPageRows = () => leafRows(table.getPaginatedRowModel?.()?.rows || table.getRowModel().rows);
         const getSelectablePageIds = () => getPageRows().filter((row) => table.canSelectRow(row.id)).map((row) => row.id);
 
         // `ids` is checked once per row per render, so look it up in a Set (rebuilt only when
@@ -119,7 +121,7 @@ export const SelectionFeature: TableFeature<any> = {
 
         // Add / remove a batch of ids without touching the rest of the selection.
         const selectIds = (ids: string[]) =>
-            table.setSelectionState((old) => {
+            table.setSelectionState((old: SelectionState) => {
                 if (old.type === 'exclude') {
                     const remove = new Set(ids);
                     return { ...old, ids: old.ids.filter((id) => !remove.has(id)) };
@@ -129,7 +131,7 @@ export const SelectionFeature: TableFeature<any> = {
                 return add.length ? { ...old, ids: [...old.ids, ...add] } : old;
             });
         const deselectIds = (ids: string[]) =>
-            table.setSelectionState((old) => {
+            table.setSelectionState((old: SelectionState) => {
                 if (old.type === 'exclude') {
                     const have = new Set(old.ids);
                     const add = ids.filter((id) => !have.has(id));
@@ -139,7 +141,7 @@ export const SelectionFeature: TableFeature<any> = {
                 return { ...old, ids: old.ids.filter((id) => !remove.has(id)) };
             });
 
-        table.setSelectionState = (updater) => {
+        table.setSelectionState = (updater: Updater<SelectionState>) => {
             if (!table.options.enableAdvanceSelection) return;
             const safeUpdater: Updater<SelectionState> = (old) => functionalUpdate(updater, old);
             return table.options.onSelectionStateChange?.(safeUpdater);
@@ -148,7 +150,7 @@ export const SelectionFeature: TableFeature<any> = {
         table.selectRow = (rowId: string) => {
             if (!table.options.enableAdvanceSelection) return;
             if (!table.canSelectRow(rowId)) return;
-            table.setSelectionState((old) => {
+            table.setSelectionState((old: SelectionState) => {
                 if (old.type === 'exclude') {
                     return { ...old, ids: old.ids.filter((id) => id !== rowId) };
                 }
@@ -159,7 +161,7 @@ export const SelectionFeature: TableFeature<any> = {
 
         table.deselectRow = (rowId: string) => {
             if (!table.options.enableAdvanceSelection) return;
-            table.setSelectionState((old) => {
+            table.setSelectionState((old: SelectionState) => {
                 if (old.type === 'exclude') {
                     const newIds = old.ids.includes(rowId) ? old.ids : [...old.ids, rowId];
                     return { ...old, ids: newIds };
@@ -178,7 +180,7 @@ export const SelectionFeature: TableFeature<any> = {
             if (!table.options.enableAdvanceSelection) return;
             const selectMode = table.options.selectMode || 'page';
             if (selectMode === 'all') {
-                table.setSelectionState((old) => ({ ...old, ids: [], type: 'exclude' }));
+                table.setSelectionState((old: SelectionState) => ({ ...old, ids: [], type: 'exclude' }));
             } else {
                 // Page mode: ADD this page's selectable rows. Rows picked on other pages stay
                 // selected (this used to replace the whole selection with the current page).
@@ -189,7 +191,7 @@ export const SelectionFeature: TableFeature<any> = {
         // Clears every selected row on every page (the bulk bar's "Clear").
         table.deselectAll = () => {
             if (!table.options.enableAdvanceSelection) return;
-            table.setSelectionState((old) => ({ ...old, ids: [], type: 'include' }));
+            table.setSelectionState((old: SelectionState) => ({ ...old, ids: [], type: 'include' }));
         };
 
         // The header checkbox. In page mode it only adds/removes the current page's rows.
@@ -236,19 +238,19 @@ export const SelectionFeature: TableFeature<any> = {
             return state.ids.length > 0;
         };
 
-        table.selectRows = (rowIds) => {
+        table.selectRows = (rowIds: string[]) => {
             if (!table.options.enableAdvanceSelection) return;
             selectIds(rowIds.filter((id) => table.canSelectRow(id)));
         };
-        table.deselectRows = (rowIds) => {
+        table.deselectRows = (rowIds: string[]) => {
             if (!table.options.enableAdvanceSelection) return;
             deselectIds(rowIds);
         };
 
         table.getIsSomePageRowsSelected = () => getPageRows().some((row) => table.getIsRowSelected(row.id));
 
-        table.getSelectionState = () =>
-            table.getState().selectionState || { ids: [], type: 'include', selectMode: 'page' };
+        table.getSelectionState = (): SelectionState =>
+            table.atoms.selectionState?.get() || { ids: [], type: 'include', selectMode: 'page' };
 
         table.getSelectedCount = () => {
             const state = table.getSelectionState();
@@ -262,7 +264,7 @@ export const SelectionFeature: TableFeature<any> = {
 
         table.getSelectedRowIds = () => {
             const state = table.getSelectionState();
-            if (state.type === 'exclude') return table.getSelectedRows().map((row) => row.id);
+            if (state.type === 'exclude') return table.getSelectedRows().map((row: AnyRow) => row.id);
             return state.ids;
         };
 
@@ -271,8 +273,8 @@ export const SelectionFeature: TableFeature<any> = {
             const ids = getIdSet(state);
             const allRows = getRowsForSelection();
             return state.type === 'exclude'
-                ? allRows.filter((row) => !ids.has(row.id))
-                : allRows.filter((row) => ids.has(row.id));
+                ? allRows.filter((row: AnyRow) => !ids.has(row.id))
+                : allRows.filter((row: AnyRow) => ids.has(row.id));
         };
 
         table.canSelectRow = (rowId: string) => {

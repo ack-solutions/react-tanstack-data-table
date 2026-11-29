@@ -11,7 +11,7 @@ import { BasicDemo } from '@site/src/demo/demos';
 ## Installation
 
 ```bash
-npm install @ackplus/mui-tanstack-data-grid
+npm install @ackplus/mui-tanstack-data-grid @tanstack/react-table@9
 ```
 
 Peer dependencies (you most likely already have these):
@@ -20,28 +20,31 @@ Peer dependencies (you most likely already have these):
 npm install @mui/material @mui/icons-material @emotion/react @emotion/styled
 ```
 
-Works with **MUI 5, 6, 7 and 9** (`@mui/material` + `@mui/icons-material`; Material UI has no v8) and
-**React 18 / 19**. CI runs the test suite against each of them.
+Works with **MUI 7 and 9** (`@mui/material` + `@mui/icons-material`; Material UI has no v8),
+**React 18 / 19** and **TanStack Table 9**, on **Node 20+**. CI runs the test suite against each of them.
 
-:::warning[Don't install TanStack Table yourself]
-`@tanstack/react-table` and `@tanstack/react-virtual` come **with** the grid (it depends on TanStack Table
-**v8**). Installing `@tanstack/react-table` without a version now pulls **v9**, next to the grid's v8,
-and your column types lose the grid's options. Import `ColumnDef` (and other table types) from the grid
-instead:
+:::info[TanStack Table is a peer dependency]
+Since 2.0 your app installs `@tanstack/react-table@9` itself, so the app and the grid share one copy.
+Import `ColumnDef` (and other table types) from the grid: they include the grid's column options and
+don't need TanStack's features type argument.
 
 ```ts
 import type { ColumnDef } from '@ackplus/mui-tanstack-data-grid';
 ```
 :::
 
+:::note[On MUI 5 or 6?]
+Use 1.x: `npm install @ackplus/mui-tanstack-data-grid@1`. It supports MUI 5, 6, 7 and 9 with TanStack
+Table 8. See [Migration](/migration#from-1x-to-20) to move to 2.0.
+:::
+
 ## Bundle size & module formats
 
-The package ships **both ESM and CommonJS** and is built for tree-shaking, so you ship only what you
-actually import:
+The package is **ESM-only** (like TanStack Table 9) and built for tree-shaking, so you ship only what
+you actually import:
 
-- **ESM (`import`) and CJS (`require`)** are wired through the `exports` map — works in Vite, webpack,
-  Rollup, esbuild, Next.js, and plain Node. Bundlers pick the ESM build; `require()` and older
-  toolchains get the CommonJS build.
+- **ESM** through the `exports` map: works in Vite, webpack, Rollup, esbuild, Next.js and Node's ESM
+  loader. Node 20.19+ / 22.12+ can also `require()` it.
 - **`"sideEffects": false`** — bundlers drop every feature you don't reference. Importing a single helper
   pulls ~200 bytes, not the whole grid.
 - **Per-path MUI icons** — the grid imports each icon from `@mui/icons-material/<IconName>` (never the
@@ -49,8 +52,7 @@ actually import:
 - **TypeScript types** are included (`exports.types`).
 
 ```ts
-import { DataTable } from '@ackplus/mui-tanstack-data-grid';      // ESM (bundlers)
-const { DataTable } = require('@ackplus/mui-tanstack-data-grid'); // CommonJS (Node)
+import { DataTable } from '@ackplus/mui-tanstack-data-grid';
 ```
 
 :::tip[Removing an icon shim/alias?]

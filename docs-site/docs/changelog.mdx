@@ -16,6 +16,55 @@ format: each release groups changes as **Added** (new features), **Changed** (be
 
 ---
 
+## [2.0.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.0.0) — 2026-11-29
+
+**Major release: TanStack Table 9.** The grid's own API is unchanged (props, `apiRef`, column options,
+saved layouts and views), but the setup changes. See
+**[Migration: from 1.x to 2.0](/migration#from-1x-to-20)**
+([#11](https://github.com/ack-solutions/react-tanstack-data-table/issues/11)).
+
+:::warning[Breaking]
+- **TanStack Table 9 is a peer dependency:** `npm install @tanstack/react-table@9`. The app and the grid
+  share one copy.
+- **MUI 7 and 9 only.** MUI 5 and 6 have no `exports` map, so Node's ESM loader can't load them from an
+  ESM-only package. Apps on MUI 5 / 6 stay on 1.x.
+- **ESM only, Node 20+.** No CommonJS build. Bundlers need no change; Node 20.19+ / 22.12+ can still
+  `require()` it.
+- **The raw table is TanStack 9:** `apiRef.current.table.getTable()` follows v9's API
+  (`getPaginatedRowModel()`, `column.getIsPinned()` returns `'start'` / `'end'`, …). The grid adds
+  `getState()` back.
+- **TanStack's `aggregationFn` takes a definition** (`{ aggregate(context) }`). The grid's `aggregation`
+  option is unchanged.
+- **`ColumnDef` from `@tanstack/react-table` no longer carries the grid's column options.** Import
+  `ColumnDef` / `Row` from the grid.
+- Removed the deprecated locale key `columnMenuAutosize`.
+:::
+
+### Changed
+- The engine runs on TanStack Table 9's `useTable`. All features and row models are registered once
+  (`core/grid-features.ts`) and switched by options, so behaviour matches 1.x: pagination, filtering,
+  sorting and grouping that are off leave the rows alone, and server data still gets no faceted
+  `select` options.
+- The grid's selection and column-filter features are ported to v9's feature API. TanStack's own
+  row-selection feature isn't registered (the grid's page / all, include / exclude selection replaces it).
+- **Column pinning stays `left` / `right`** in the grid's props, state, API and saved layouts; it's mapped
+  to v9's `start` / `end` internally.
+- The grid's column options attach through v9's column-definition feature map. `ColumnDef<TData, TValue>`
+  and `Row<TData>` from the grid keep the 1.x shapes; `TanStackTable<TData>` types `getTable()`.
+- The column filter's row model is now memoised (it re-ran on every read in 1.x).
+
+### Added
+- `TanStackTable<TData>`, `ColumnVisibilityState` (`VisibilityState` stays as an alias), and the
+  `GridFeatures` type.
+
+### Repository
+- CI tests MUI 7 (React 18 and 19) and MUI 9.
+- The optional-`xlsx` tests check ESM loading (an ESM `import()` can't be faked through the CommonJS
+  resolver): `loadXlsx` takes an injectable importer, and "a custom Excel writer never loads xlsx" runs in
+  its own process with an ESM resolve hook.
+
+---
+
 ## [1.26.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/1.26.0) — 2026-11-29
 
 Backward compatible: no props, API methods or behaviours were removed. This release fixes the

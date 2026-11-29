@@ -124,7 +124,7 @@ export interface ExportJobStatus {
  * - `{ fileUrl }`     — a URL to a finished/streamed file.
  * - `{ jobId }`       — an async job to poll (server-async).
  */
-export type ServerExportResult<T = any> =
+export type ServerExportResult<T extends Record<string, any> = any> =
     | { data: T[]; total?: number }
     | { blob: Blob; filename?: string; mimeType?: string; total?: number }
     | { fileUrl: string; filename?: string; mimeType?: string; total?: number }

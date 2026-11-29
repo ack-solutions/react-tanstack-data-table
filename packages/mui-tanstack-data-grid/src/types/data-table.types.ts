@@ -1,13 +1,6 @@
+import type { ColumnDef, ColumnPinningState, Row } from './tanstack.types';
 import type { ReactNode, MouseEvent, RefObject, ComponentType } from 'react';
-import type {
-    Row,
-    SortingState,
-    ColumnResizeMode,
-    ColumnPinningState,
-    RowPinningState,
-    PaginationState,
-    ColumnDef,
-} from '@tanstack/react-table';
+import type { SortingState, ColumnResizeMode, RowPinningState, PaginationState } from '@tanstack/react-table';
 
 import type { DataTableDensity } from '../theme/tokens';
 import type { ColumnFilterState } from './filter.types';
@@ -80,7 +73,7 @@ export interface DataTableToolbarControls {
  * aliases and removed in v3.
  */
 /** A single per-row action shown in the auto-generated actions column. */
-export interface DataTableRowAction<T = any> {
+export interface DataTableRowAction<T extends Record<string, any> = any> {
     /** Tooltip (icon mode) and menu-item text (menu mode). */
     label: string;
     /** Icon component (e.g. a per-path MUI icon or lucide icon). Required for icon mode. */
@@ -95,7 +88,7 @@ export interface DataTableRowAction<T = any> {
 }
 
 /** Params passed to `renderListItem` for each row in list view. */
-export interface DataTableListItemParams<T> {
+export interface DataTableListItemParams<T extends Record<string, any>> {
     /** The row's original data. */
     row: T;
     /** The underlying TanStack row node (for `getIsSelected`, `depth`, …). */
@@ -108,7 +101,7 @@ export interface DataTableListItemParams<T> {
     isSelected: boolean;
 }
 
-export interface DataTableProps<T> {
+export interface DataTableProps<T extends Record<string, any>> {
     // ── Data ──────────────────────────────────────────────────────────────
     /** Column definitions. */
     columns: ColumnDef<T, any>[];

@@ -30,7 +30,7 @@ import { ToolbarButton } from './toolbar-button';
 import { useLocaleText } from '../../locale/locale-context';
 import { listItemTextPrimaryProps } from '../../utils/mui-compat';
 
-export interface ViewsControlProps<T> {
+export interface ViewsControlProps<T extends Record<string, any>> {
     engine: UseDataTableResult<T>;
     slots?: Partial<DataTableSlots>;
     variant?: ToolbarVariant;
@@ -38,7 +38,7 @@ export interface ViewsControlProps<T> {
 
 const menuSlotProps = { paper: { elevation: 3, sx: { mt: 0.75, borderRadius: 2, minWidth: 240, maxHeight: 420 } } } as const;
 
-export function ViewsControl<T>({ engine, slots, variant = 'icon' }: ViewsControlProps<T>): ReactElement {
+export function ViewsControl<T extends Record<string, any>>({ engine, slots, variant = 'icon' }: ViewsControlProps<T>): ReactElement {
     const locale = useLocaleText();
     const { api, derived } = engine;
     const views = derived.savedViews;

@@ -12,8 +12,8 @@ export function installDataApi<T extends Record<string, any>>(api: DataTableApi<
     api.state = {
         getTableState: () => tableRef.current.getState() as Partial<TableState>,
         getCurrentFilters: () => tableRef.current.getState().columnFilter,
-        getCurrentSorting: () => tableRef.current.getState().sorting,
-        getCurrentPagination: () => tableRef.current.getState().pagination,
+        getCurrentSorting: () => tableRef.current.getState().sorting ?? [],
+        getCurrentPagination: () => tableRef.current.getState().pagination ?? { pageIndex: 0, pageSize: 10 },
         getCurrentSelection: () => uiRef.current.selectionState,
         getGlobalFilter: () => tableRef.current.getState().globalFilter,
         getLocaleText: () => localeTextRef.current,

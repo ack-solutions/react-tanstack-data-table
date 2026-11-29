@@ -5,7 +5,7 @@
  * the current filters + sort. Every mode consumes this, so column/selection/format
  * handling is identical whether the file is built on the client or the server.
  */
-import type { Table } from '@tanstack/react-table';
+import type { TableOf } from '../../types/tanstack.types';
 
 import { DEFAULT_SELECTION_COLUMN_ID, DEFAULT_EXPAND_COLUMN_ID, DEFAULT_ACTIONS_COLUMN_ID } from '../../types/column.types';
 import type { ExportFormat, ExportRequest, ExportScope } from '../../types/export.types';
@@ -58,7 +58,7 @@ function filtersActive(filters: any): boolean {
     return false;
 }
 
-export function buildExportRequest<T>(table: Table<T>, options: BuildExportRequestOptions): BuiltExportRequest {
+export function buildExportRequest<T extends Record<string, any>>(table: TableOf<T>, options: BuildExportRequestOptions): BuiltExportRequest {
     const {
         format,
         filename,

@@ -2,8 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { resolveLocaleText, DEFAULT_LOCALE_TEXT, enUS } = require('../dist/cjs/locale/default-locale.js');
-const { getOperators } = require('../dist/cjs/components/filters/operators.js');
+const { resolveLocaleText, DEFAULT_LOCALE_TEXT, enUS } = require('../dist/esm/locale/default-locale.js');
+const { getOperators } = require('../dist/esm/components/filters/operators.js');
 
 test('resolveLocaleText — undefined returns the English defaults; enUS is the defaults', () => {
     assert.equal(resolveLocaleText(), DEFAULT_LOCALE_TEXT);

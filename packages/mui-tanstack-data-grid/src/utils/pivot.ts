@@ -5,8 +5,8 @@
  * through the normal pipeline, so sorting, filtering, export, footer totals and row grouping
  * all work on the pivot table.
  */
-import type { ColumnDef } from '@tanstack/react-table';
 
+import type { ColumnDef } from '../types/tanstack.types';
 import type { PivotModel } from '../types/state.types';
 import { computeAggregation, type AggregationFn } from './aggregation';
 
@@ -14,7 +14,7 @@ import { computeAggregation, type AggregationFn } from './aggregation';
 export const PIVOT_ROW_ID = '__dtPivotId';
 const BLANK = '(blank)';
 
-export interface PivotResult<T> {
+export interface PivotResult<T extends Record<string, any>> {
     data: Record<string, any>[];
     columns: ColumnDef<T, any>[];
 }
@@ -49,7 +49,7 @@ export function isPivotActive(model: PivotModel | null | undefined): model is Pi
     return !!model && ((model.values?.length ?? 0) > 0 || (model.rows?.length ?? 0) > 0);
 }
 
-export function buildPivot<T>(data: T[], columns: ColumnDef<T, any>[], model: PivotModel): PivotResult<T> {
+export function buildPivot<T extends Record<string, any>>(data: T[], columns: ColumnDef<T, any>[], model: PivotModel): PivotResult<T> {
     const defs = leafDefs(columns as AnyDef[]);
     const byId = new Map(defs.map((d) => [defId(d), d]));
     const rowFields = model.rows ?? [];

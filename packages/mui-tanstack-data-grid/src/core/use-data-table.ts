@@ -9,19 +9,8 @@
  *  - real `getRowId` support (stable row identity across pages)
  *  - the obsolete MUI-`<table>` layout math removed (the div/grid layer sizes columns)
  */
-import {
-    getCoreRowModel,
-    getExpandedRowModel,
-    getGroupedRowModel,
-    getFacetedRowModel,
-    getFacetedUniqueValues,
-    getPaginationRowModel,
-    getSortedRowModel,
-    useReactTable,
-    type RowPinningState,
-    type PaginationState,
-    type Row,
-} from '@tanstack/react-table';
+import { useTable } from '@tanstack/react-table';
+import type { RowPinningState, PaginationState } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useTheme } from '@mui/material/styles';
 import { useMemo, useReducer, useState, useRef, useCallback, useEffect, type RefObject } from 'react';
@@ -34,7 +23,7 @@ import type { ColumnFilterState } from '../types/filter.types';
 import type { DataTableDensity } from '../theme/tokens';
 import type { ExportPhase, ExportProgressPayload } from '../types/export.types';
 
-import { ColumnFilterFeature, getCombinedFilteredRowModel, SelectionFeature } from '../features';
+import { gridFeatures, type RowOf, type TableOf } from './grid-features';
 import { DEFAULT_SELECTION_COLUMN_ID, DEFAULT_EXPAND_COLUMN_ID, DEFAULT_ACTIONS_COLUMN_ID } from '../types/column.types';
 import { resolveLocaleText } from '../locale/default-locale';
 import type { DataTableLocaleText } from '../types/locale.types';
@@ -71,10 +60,12 @@ import { installGroupingApi } from './api/grouping-api';
 
 // Stable empty array so derived.topRows/bottomRows keep a constant identity when
 // row pinning is off (avoids needless re-renders downstream).
-const EMPTY_ROWS: Row<any>[] = [];
+const EMPTY_ROWS: never[] = [];
+// Stable empty state for features that are off (a fresh [] each render would break memos).
+const EMPTY_LIST: never[] = [];
 
-export interface UseDataTableResult<T = any> {
-    table: ReturnType<typeof useReactTable<T>>;
+export interface UseDataTableResult<T extends Record<string, any> = any> {
+    table: TableOf<T>;
     localeText: DataTableLocaleText;
     refs: {
         tableContainerRef: RefObject<HTMLDivElement | null>;
@@ -91,11 +82,11 @@ export interface UseDataTableResult<T = any> {
         tableLoading: boolean;
         /** The last `onFetchData` failure, or `null` (cleared by the next successful load). */
         fetchError: unknown;
-        rows: ReturnType<ReturnType<typeof useReactTable<T>>['getRowModel']>['rows'];
+        rows: RowOf<T>[];
         /** Pinned-row bands (empty unless row pinning is active in client mode). */
-        topRows: ReturnType<ReturnType<typeof useReactTable<T>>['getRowModel']>['rows'];
-        bottomRows: ReturnType<ReturnType<typeof useReactTable<T>>['getRowModel']>['rows'];
-        visibleLeafColumns: ReturnType<typeof useReactTable<T>>['getVisibleLeafColumns'];
+        topRows: RowOf<T>[];
+        bottomRows: RowOf<T>[];
+        visibleLeafColumns: TableOf<T>['getVisibleLeafColumns'];
         fitToScreen: boolean;
         density: DataTableDensity;
         isTree: boolean;
@@ -459,9 +450,11 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         if (!rowPinningActive) return ui.rowPinning;
         const top = ui.rowPinning.top ?? [];
         const bottom = ui.rowPinning.bottom ?? [];
-        if (!top.length && !bottom.length) return ui.rowPinning;
+        // TanStack v9 needs both sides (v8 tolerated a missing one).
+        if (!top.length && !bottom.length) return { top, bottom };
         const validIds = new Set<string>(tableData.map((row, i) => getRowId(row, i)));
-        return sanitizeRowPinning(ui.rowPinning, validIds);
+        const clean = sanitizeRowPinning(ui.rowPinning, validIds);
+        return { top: clean.top ?? [], bottom: clean.bottom ?? [] };
     }, [rowPinningActive, ui.rowPinning, tableData, getRowId]);
 
     const enhancedColumns = useMemo(() => {
@@ -567,20 +560,39 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         return [...leading, ...ui.grouping, ...rest];
     }, [rowGroupingActive, ui.grouping, ui.columnOrder, enableColumnReordering, enhancedColumns]);
 
-    const table = useReactTable<T>({
-        _features: [ColumnFilterFeature, SelectionFeature],
+    // TanStack v9 pins columns to logical `start` / `end`; the grid's state and API keep 1.x's
+    // `left` / `right` and map here (memoised: a fresh object would recompute every header).
+    const tanstackColumnPinning = useMemo(
+        () => ({ start: ui.columnPinning.left ?? [], end: ui.columnPinning.right ?? [] }),
+        [ui.columnPinning],
+    );
+
+    // TanStack v9: the features (and their row models) are fixed when the table is created —
+    // see core/grid-features.ts. What v8 did by passing or omitting `get*RowModel` options,
+    // the options and the controlled state below do.
+    const table = useTable<typeof gridFeatures, T>({
+        features: gridFeatures,
         data: tableData,
         columns: enhancedColumns,
-        initialState: initialStateConfig as any,
+        // initialState.columnPinning is left/right (1.x shape); TanStack v9 takes start/end.
+        initialState: {
+            ...(initialStateConfig as any),
+            columnPinning: {
+                start: (initialStateConfig as any).columnPinning?.left ?? [],
+                end: (initialStateConfig as any).columnPinning?.right ?? [],
+            },
+        },
         state: {
-            ...(enableSorting ? { sorting: ui.sorting } : {}),
+            // A feature that is off has no state (v8 registered no row model for it, so an
+            // initialState.sorting / grouping was ignored).
+            sorting: enableSorting ? ui.sorting : EMPTY_LIST,
             ...(enablePagination ? { pagination: ui.pagination } : {}),
             ...(enableGlobalFilter ? { globalFilter: ui.globalFilter } : {}),
             // TanStack's expanded state is `true | Record<id, boolean>`; a stored `false` means none.
             ...(expansionModelEnabled ? { expanded: ui.expanded === false ? {} : ui.expanded } : {}),
-            ...(rowGroupingActive ? { grouping: ui.grouping } : {}),
+            grouping: rowGroupingActive ? ui.grouping : EMPTY_LIST,
             ...(groupingColumnOrder ? { columnOrder: groupingColumnOrder } : enableColumnReordering ? { columnOrder: ui.columnOrder } : {}),
-            ...(enableColumnPinning ? { columnPinning: ui.columnPinning } : {}),
+            ...(enableColumnPinning ? { columnPinning: tanstackColumnPinning } : {}),
             ...(rowPinningActive ? { rowPinning: sanitizedRowPinning } : {}),
             ...(enableColumnVisibility ? { columnVisibility: ui.columnVisibility } : {}),
             ...(enableColumnResizing ? { columnSizing: ui.columnSizing } : {}),
@@ -673,9 +685,12 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             : {}),
         ...(enableColumnPinning
             ? {
+                  // TanStack hands over start/end; the grid's state and callbacks stay left/right.
                   onColumnPinningChange: (u: any) => {
-                      const prev = uiRef.current.columnPinning;
-                      const next = typeof u === 'function' ? u(prev) : u;
+                      const prevLR = uiRef.current.columnPinning;
+                      const prev: any = { start: prevLR.left ?? [], end: prevLR.right ?? [] };
+                      const raw: any = typeof u === 'function' ? u(prev) : u;
+                      const next = { left: raw.start ?? [], right: raw.end ?? [] };
                       onColumnPinningChangeRef.current?.(next);
                       dispatch({ type: 'SET_COLUMN_PINNING', payload: next });
                   },
@@ -712,22 +727,15 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
               }
             : {}),
 
-        getCoreRowModel: getCoreRowModel(),
-        ...(enableSorting ? { getSortedRowModel: getSortedRowModel() } : {}),
-        ...(enableColumnFilter || enableGlobalFilter ? { getFilteredRowModel: getCombinedFilteredRowModel<T>() } : {}),
-        // Faceted models power auto-populated `select` filter options (distinct values).
-        // Only valid when ALL data is local — under server pagination/filtering the engine
-        // holds a single page, so the distinct values would be partial and page-dependent.
-        // When skipped, getColumnOptions falls back to a free-text input.
-        ...(enableColumnFilter && !isServerFiltering && !isServerPagination
-            ? { getFacetedRowModel: getFacetedRowModel(), getFacetedUniqueValues: getFacetedUniqueValues() }
-            : {}),
-        ...(enablePagination && !isServerPagination ? { getPaginationRowModel: getPaginationRowModel() } : {}),
+        // Faceted values power auto-populated `select` filter options (distinct values).
+        // Only when ALL data is local — under server pagination/filtering the grid holds a
+        // single page, so the values would be partial; getColumnOptions then falls back to
+        // a free-text input.
+        gridFacets: enableColumnFilter && !isServerFiltering && !isServerPagination,
         ...(rowGroupingActive
             ? {
                   // Each group row shows its value + count in its grouping column and subtotals
                   // in the others. Grouped columns are moved by `groupingColumnOrder` above.
-                  getGroupedRowModel: getGroupedRowModel(),
                   groupedColumnMode: false as const,
                   onGroupingChange: (u: any) => {
                       const next: string[] = typeof u === 'function' ? u(uiRef.current.grouping) : u;
@@ -742,11 +750,11 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         // own `aggregation` / `aggregationFn` / `aggregatedCell` makes a subtotal, and the grid
         // formats it.
         defaultColumn: { aggregatedCell: undefined, aggregationFn: undefined } as any,
-        ...(expansionModelEnabled ? { getExpandedRowModel: getExpandedRowModel() } : {}),
 
         enableSorting,
         manualSorting: isServerSorting,
-        manualFiltering: isServerFiltering,
+        // No filter feature on → no filtering at all (v8 registered no filtered row model).
+        manualFiltering: isServerFiltering || !(enableColumnFilter || enableGlobalFilter),
 
         enableColumnResizing,
         columnResizeMode,
@@ -769,7 +777,8 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
               }
             : {}),
 
-        manualPagination: isServerPagination,
+        // Pagination off → every row (v8 registered no paginated row model).
+        manualPagination: isServerPagination || !enablePagination,
         autoResetPageIndex: false,
 
         // Only pin rowCount in server pagination (where TanStack needs the total it can't

@@ -121,7 +121,6 @@ export const DEFAULT_LOCALE_TEXT: DataTableLocaleText = {
     columnMenuUngroup: 'Stop grouping by this column',
     groupRowCount: (count) => `(${count})`,
     selectGroup: 'Select group',
-    columnMenuAutosize: 'Autosize this column',
 
     // Pagination
     paginationRowsPerPage: 'Rows per page:',

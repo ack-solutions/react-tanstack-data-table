@@ -1,5 +1,5 @@
 import { Chip } from '@mui/material';
-import type { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef } from '@ackplus/mui-tanstack-data-grid';
 
 export interface User {
     id: number;

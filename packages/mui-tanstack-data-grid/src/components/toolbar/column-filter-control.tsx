@@ -17,7 +17,7 @@ import { FilterFeatherIcon } from '../icons';
 import { FilterPanelContent, useFilterRules } from '../filters/filter-panel-content';
 import { useLocaleText } from '../../locale/locale-context';
 
-export interface ColumnFilterControlProps<T> {
+export interface ColumnFilterControlProps<T extends Record<string, any>> {
     engine: UseDataTableResult<T>;
     title?: string;
     slots?: Partial<DataTableSlots>;

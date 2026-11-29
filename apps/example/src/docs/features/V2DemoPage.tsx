@@ -19,7 +19,7 @@ import {
     ToggleButtonGroup,
     Typography,
 } from '@mui/material';
-import type { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef } from '@ackplus/mui-tanstack-data-grid';
 import { DataTable, type DataTableApi } from '@ackplus/mui-tanstack-data-grid';
 
 interface Person {

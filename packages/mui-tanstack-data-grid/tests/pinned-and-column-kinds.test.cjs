@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
-const { DataTable } = require('../dist/cjs/index.js');
+const { DataTable } = require('../dist/esm/index.js');
 
 const columns = [
     { accessorKey: 'name', header: 'Name' },

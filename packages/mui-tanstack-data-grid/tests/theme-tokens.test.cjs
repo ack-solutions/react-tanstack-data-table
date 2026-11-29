@@ -8,8 +8,8 @@ const assert = require('node:assert/strict');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 const { ThemeProvider, createTheme } = require('@mui/material/styles');
-const { DataTable } = require('../dist/cjs/index.js');
-const { DENSITY_PRESETS } = require('../dist/cjs/theme/tokens.js');
+const { DataTable } = require('../dist/esm/index.js');
+const { DENSITY_PRESETS } = require('../dist/esm/theme/tokens.js');
 
 const columns = [{ accessorKey: 'name', header: 'Name' }];
 const data = [{ id: 1, name: 'Alice' }];

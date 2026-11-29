@@ -33,6 +33,8 @@ try {
             type: 'commonjs',
             dependencies: {
                 ...pkg.dependencies,
+                // A peer since 2.0: the app installs TanStack Table itself.
+                '@tanstack/react-table': pkg.peerDependencies['@tanstack/react-table'],
                 '@mui/material': `^${muiMajor}`,
                 '@mui/icons-material': `^${muiMajor}`,
                 '@emotion/react': pkg.devDependencies['@emotion/react'],

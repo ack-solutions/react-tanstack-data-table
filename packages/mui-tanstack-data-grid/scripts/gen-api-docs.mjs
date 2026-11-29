@@ -4,7 +4,7 @@
 //   node scripts/gen-api-docs.mjs --check  # exit 1 if they're out of date (run by the tests)
 //
 //   src/types/api.types.ts    (DataTableApi)              -> docs-site/docs/api/api-ref.mdx
-//   src/types/column.types.ts (ColumnDefBase augmentation) -> docs-site/docs/api/column-options.mdx
+//   src/types/column.types.ts (DataTableColumnOptions) -> docs-site/docs/api/column-options.mdx
 //
 // Descriptions come from each member's doc comment (`/** … */`); signatures from its type.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -111,7 +111,7 @@ ${sections.join('\n\n')}
 
 // ── column options ─────────────────────────────────────────────────────────────────────
 function columnOptionsPage() {
-    const base = findInterface(parse('src/types/column.types.ts'), 'ColumnDefBase');
+    const base = findInterface(parse('src/types/column.types.ts'), 'DataTableColumnOptions');
     const rows = base.members
         .filter((m) => ts.isPropertySignature(m) && m.type)
         .map((m) => `| \`${m.name.getText()}\` | ${code(m.type.getText())} | ${cell(docOf(m))} |`);
@@ -125,7 +125,7 @@ sidebar_label: Column options
 
 # Column options
 
-Columns are standard TanStack [\`ColumnDef\`](https://tanstack.com/table/v8/docs/api/core/column-def)s
+Columns are standard TanStack [\`ColumnDef\`](https://tanstack.com/table/latest/docs/guide/column-defs)s
 (\`accessorKey\`, \`id\`, \`header\`, \`cell\`, \`size\`, \`minSize\`, \`maxSize\`, \`enableSorting\`,
 \`enableResizing\`, …). The grid adds the ${rows.length} options below. Import \`ColumnDef\` from the grid
 so these options are typed:

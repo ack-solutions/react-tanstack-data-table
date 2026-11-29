@@ -4,7 +4,6 @@
  * Used by every export mode so the output is identical regardless of where the
  * file is built.
  */
-import type { Column } from '@tanstack/react-table';
 
 import type { ExportColumn } from '../../types/export.types';
 
@@ -12,7 +11,9 @@ export interface ResolvedExportColumn {
     id: string;
     header: string;
     /** The TanStack column (present for client/server-data; absent for pure descriptors). */
-    column?: Column<any, any>;
+    // Typed loosely: a column of any row type (TanStack's ColumnDef union doesn't relate
+    // ColumnOf<T> to ColumnOf<any>).
+    column?: { id: string; columnDef: any };
     columnDef?: any;
 }
 

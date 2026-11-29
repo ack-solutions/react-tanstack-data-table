@@ -8,7 +8,7 @@
  */
 
 import { DataTable } from '@ackplus/react-tanstack-data-table';
-import { createColumnHelper } from '@tanstack/react-table';
+import { createColumnHelper } from '@tanstack/react-table-v8'; // the legacy v1 grid's TanStack (v8)
 import { Employee, sampleEmployees } from './shared-data';
 
 const columnHelper = createColumnHelper<Employee>();

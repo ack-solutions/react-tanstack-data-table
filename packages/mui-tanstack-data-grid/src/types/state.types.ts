@@ -1,10 +1,5 @@
-import type {
-    SortingState,
-    ColumnPinningState,
-    ColumnOrderState,
-    RowPinningState,
-    VisibilityState,
-} from '@tanstack/react-table';
+import type { ColumnPinningState } from './tanstack.types';
+import type { SortingState, ColumnOrderState, RowPinningState, ColumnVisibilityState } from '@tanstack/react-table';
 
 import type { DataTableDensity } from '../theme/tokens';
 import type { ExportScope } from './export.types';
@@ -32,7 +27,7 @@ export interface TableState {
     pagination?: PaginationModel;
     globalFilter?: string;
     columnFilter?: ColumnFilterState;
-    columnVisibility?: VisibilityState;
+    columnVisibility?: ColumnVisibilityState;
     columnSizing?: Record<string, number>;
     columnOrder?: ColumnOrderState;
     columnPinning?: ColumnPinningState;

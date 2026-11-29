@@ -7,13 +7,10 @@
 //    loader — require "fully specified" paths once a file is ESM, and otherwise
 //    fail with "Can't resolve './components'". So we rewrite them here.
 //
-// 2. Drop a tiny package.json into each format dir so the .js files are read with
-//    the right module system regardless of the root package's "type":
-//      dist/cjs -> { type: commonjs }   dist/esm -> { type: module }
-//    Both MUST repeat "sideEffects": false — bundlers resolve sideEffects from the
-//    *closest* package.json to a module, so a nested marker without it shadows the
-//    root flag and silently disables tree-shaking. (CommonJS resolution is not
-//    "fully specified", so dist/cjs needs no extension rewrite.)
+// 2. Drop a package.json into dist/esm ({ type: module }). It MUST repeat
+//    "sideEffects": false — bundlers resolve sideEffects from the *closest*
+//    package.json to a module, so a nested marker without it shadows the root flag
+//    and silently disables tree-shaking. (2.0 is ESM-only: there is no CJS build.)
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,14 +56,10 @@ for (const file of jsFiles(esmDir)) {
 }
 
 writeFileSync(
-    join(pkgDir, 'dist/cjs/package.json'),
-    `${JSON.stringify({ type: 'commonjs', sideEffects: false }, null, 2)}\n`,
-);
-writeFileSync(
     join(pkgDir, 'dist/esm/package.json'),
     `${JSON.stringify({ type: 'module', sideEffects: false }, null, 2)}\n`,
 );
 
 console.log(
-    `finalize-dist: added ESM extensions in ${rewritten} file(s); wrote dist/{cjs,esm}/package.json (sideEffects:false)`,
+    `finalize-dist: added ESM extensions in ${rewritten} file(s); wrote dist/esm/package.json (sideEffects:false)`,
 );

@@ -2,7 +2,8 @@
  * The engine's UI state: its shape, defaults, and reducer. Everything a user can change
  * through the grid (sorting, pages, filters, selection, column layout, density) lives here.
  */
-import type { ColumnOrderState, ColumnPinningState, RowPinningState, SortingState } from '@tanstack/react-table';
+import type { ColumnPinningState } from '../types/tanstack.types';
+import type { ColumnOrderState, RowPinningState, SortingState } from '@tanstack/react-table';
 
 import type { DataTableDensity } from '../theme/tokens';
 import type { ColumnFilterState } from '../types/filter.types';

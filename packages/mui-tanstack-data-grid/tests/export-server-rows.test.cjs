@@ -6,7 +6,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { runExport } = require('../dist/cjs/utils/export/modes.js');
+const { runExport } = require('../dist/esm/utils/export/modes.js');
 
 // Minimal browser download stubs: capture the Blob the blob sink hands to the anchor download.
 const downloads = [];

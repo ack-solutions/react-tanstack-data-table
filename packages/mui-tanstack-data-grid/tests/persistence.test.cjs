@@ -7,7 +7,7 @@ const {
     clearPersistedState,
     resolveStorage,
     DEFAULT_PERSIST_KEYS,
-} = require('../dist/cjs/utils/persistence.js');
+} = require('../dist/esm/utils/persistence.js');
 
 function memStorage() {
     const m = new Map();

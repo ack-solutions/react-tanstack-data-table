@@ -13,7 +13,7 @@ if (!globalThis.__dtDomRegistered) {
 
 const rtl = require('@testing-library/react');
 const React = require('react');
-const { DataTable } = require('../../dist/cjs/index.js');
+const { DataTable } = require('../../dist/esm/index.js');
 
 /** Render a grid and return Testing Library's queries plus a live `api` getter. */
 function renderGrid(props) {

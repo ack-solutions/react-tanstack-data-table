@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { sanitizeRowPinning } = require('../dist/cjs/utils/row-pin-action.js');
+const { sanitizeRowPinning } = require('../dist/esm/utils/row-pin-action.js');
 
 test('sanitizeRowPinning — drops unknown ids from both bands', () => {
     const valid = new Set(['1', '2', '3']);
