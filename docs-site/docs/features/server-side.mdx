@@ -51,6 +51,10 @@ server-delegated state changes, returning the page to render plus the grand tota
   cancel requests yourself. *(There is no `signal` on `meta`; if you want hard cancellation, manage your
   own `AbortController` keyed off `meta.reason`.)*
 - **No `rowCount` needed** in this mode — the `total` you return is authoritative.
+- **Errors.** If the promise rejects, the grid keeps the rows it has, calls `onFetchError(error, meta)`,
+  and with no rows shows a load-error overlay with a Retry button ([Overlays](/customization/overlays#load-errors)).
+- **The page stays in range.** If the total shrinks (rows deleted) and the current page is now past the
+  end, the grid moves to the last page and fetches it.
 - `meta` tells you *why* the fetch fired: `{ reason: 'initial' | 'state-change' | 'refresh' | 'reload' | 'reset' | 'export', force?, delay?, export? }`.
   `'export'` fetches page through the data for a file; `meta.export` (`{ scope, selection? }`) says which
   rows the file covers — see [exporting selected rows](/features/export#exporting-selected-rows-from-paged-server-data).

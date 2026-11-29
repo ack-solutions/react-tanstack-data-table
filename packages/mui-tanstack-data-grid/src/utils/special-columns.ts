@@ -7,9 +7,14 @@ import { DEFAULT_SELECTION_COLUMN_ID, DEFAULT_EXPAND_COLUMN_ID, DEFAULT_ACTIONS_
 import type { DataTableColumn } from '../types/column.types';
 import type { DataTableRowAction } from '../types/data-table.types';
 import { ActionsCell } from '../components/grid/actions-cell';
+import { checkboxInputProps } from './mui-compat';
 
 export interface SelectionColumnConfig {
     multiSelect?: boolean;
+    /** Localized accessible names for the row / header checkboxes. */
+    selectRowLabel?: string;
+    selectAllLabel?: string;
+    selectGroupLabel?: string;
 }
 
 export interface ExpandingColumnConfig {
@@ -47,7 +52,9 @@ export const createActionsColumn = <T>(
         enablePinning: true,
         hideInExport: true,
         disableRowClick: true,
-        cell: ({ row }) => createElement(ActionsCell, { row, getRowActions, display, moreIcon }),
+        // Group rows carry no record of their own (their data is borrowed from a child row), so
+        // they get no row actions — the app's getRowActions never sees a group.
+        cell: ({ row }) => ((row as any).getIsGrouped?.() ? null : createElement(ActionsCell, { row, getRowActions, display, moreIcon })),
         ...columnConfig,
     };
 };
@@ -55,7 +62,9 @@ export const createActionsColumn = <T>(
 /** Auto-generated checkbox selection column, driven by the SelectionFeature. */
 export const createSelectionColumn = <T>(
     config: Partial<DataTableColumn<T>> & SelectionColumnConfig,
-): DataTableColumn<T, any> => ({
+): DataTableColumn<T, any> => {
+    const { multiSelect, selectRowLabel = 'Select row', selectAllLabel = 'Select all rows', selectGroupLabel = 'Select group', ...columnConfig } = config;
+    return {
     id: DEFAULT_SELECTION_COLUMN_ID,
     maxSize: 60,
     minSize: 60,
@@ -69,9 +78,14 @@ export const createSelectionColumn = <T>(
     // A near-miss beside the checkbox must not fire the row click (e.g. open the row).
     disableRowClick: true,
     header: ({ table }) => {
-        if (!config.multiSelect) return null;
+        if (!multiSelect) return null;
         const allSelected = table.getIsAllRowsSelected?.() || false;
-        const someSelected = table.getIsSomeRowsSelected?.() || false;
+        // Page mode: the header reflects THIS page (it only toggles this page's rows), so a
+        // selection made on another page doesn't show it half-checked here.
+        const someSelected =
+            (table.options?.selectMode || 'page') === 'all'
+                ? table.getIsSomeRowsSelected?.() || false
+                : table.getIsSomePageRowsSelected?.() || false;
         return createElement(Checkbox, {
             checked: allSelected,
             indeterminate: someSelected && !allSelected,
@@ -82,9 +96,28 @@ export const createSelectionColumn = <T>(
             sx: { p: 0 },
             tabIndex: -1, // roving tabindex lives on the cell; Enter activates this
             'aria-checked': allSelected ? 'true' : someSelected ? 'mixed' : 'false',
+            ...checkboxInputProps({ 'aria-label': selectAllLabel }),
         });
     },
     cell: ({ row, table }) => {
+        // A group row's checkbox selects / deselects every row in the group.
+        if ((row as any).getIsGrouped?.()) {
+            const ids = row.getLeafRows().filter((r: any) => !r.getIsGrouped?.() && (table.canSelectRow?.(r.id) ?? true)).map((r) => r.id);
+            const selected = ids.filter((id) => table.getIsRowSelected?.(id)).length;
+            const all = ids.length > 0 && selected === ids.length;
+            return createElement(Checkbox, {
+                checked: all,
+                indeterminate: selected > 0 && !all,
+                disabled: ids.length === 0,
+                onChange: () => (all ? table.deselectRows?.(ids) : table.selectRows?.(ids)),
+                onClick: (e: any) => e.stopPropagation(),
+                size: 'small',
+                sx: { p: 0 },
+                tabIndex: -1,
+                'aria-checked': all ? 'true' : selected > 0 ? 'mixed' : 'false',
+                ...checkboxInputProps({ 'aria-label': selectGroupLabel }),
+            });
+        }
         const rowId = row.id;
         const checked = table.getIsRowSelected?.(rowId) || false;
         const canSelect = table.canSelectRow?.(rowId) ?? true;
@@ -101,10 +134,12 @@ export const createSelectionColumn = <T>(
             sx: { p: 0, opacity: canSelect ? 1 : 0.5 },
             tabIndex: -1,
             'aria-checked': checked ? 'true' : 'false',
+            ...checkboxInputProps({ 'aria-label': selectRowLabel }),
         });
     },
-    ...config,
-});
+    ...columnConfig,
+    };
+};
 
 export interface ExpandToggleOptions {
     expandIcon?: ComponentType<any>;
@@ -158,7 +193,8 @@ export const createExpandingColumn = <T>(
         hideInExport: true,
         disableRowClick: true,
         header: '',
-        cell: ({ row }) => renderExpandToggle(row, { expandIcon, collapseIcon, expandLabel, collapseLabel }),
+        // Group rows have their own toggle in the group label.
+        cell: ({ row }) => ((row as any).getIsGrouped?.() ? null : renderExpandToggle(row, { expandIcon, collapseIcon, expandLabel, collapseLabel })),
         ...columnConfig,
     };
 };

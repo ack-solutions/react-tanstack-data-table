@@ -19,7 +19,8 @@ interface ColumnExportContext<TData, TValue> {
     columnDef: ColumnDefBase<TData, TValue>;
 }
 
-interface ColumnInputProps<TData extends RowData, TValue> {
+/** Props a custom filter input (`columnDef.filterComponent`) receives. */
+export interface ColumnInputProps<TData extends RowData, TValue> {
     value: any;
     onChange: (value: any) => void;
     filter: ColumnFilterRule;
@@ -99,12 +100,18 @@ declare module '@tanstack/react-table' {
         /** Conditional class for the header cell. */
         headerClassName?: string;
         // Export controls
+        /** Leave this column out of every export (CSV, Excel, server). */
         hideInExport?: boolean;
+        /** The column's header in exported files (default: its `header`). */
         exportHeader?: string | ((context: { columnId: string; defaultHeader: string; columnDef: ColumnDefBase<TData, TValue> }) => string);
+        /** Transform the raw value before it's formatted for export. */
         exportValue?: (context: ColumnExportContext<TData, TValue>) => any;
+        /** How the value is written to the file — a fixed format, or a function returning the value. */
         exportFormat?: 'auto' | 'string' | 'number' | 'boolean' | 'json' | 'date' | ((context: ColumnExportContext<TData, TValue>) => any);
         // Custom inputs
+        /** A custom inline editor for this column's cells (needs `editable`). */
         editComponent?: ComponentType<DataTableEditComponentProps<TData, TValue>>;
+        /** A custom value input for this column in the filter panel. */
         filterComponent?: ComponentType<ColumnInputProps<TData, TValue>>;
     }
 }

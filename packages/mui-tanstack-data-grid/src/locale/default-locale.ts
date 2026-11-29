@@ -54,6 +54,7 @@ export const DEFAULT_LOCALE_TEXT: DataTableLocaleText = {
     filterValue: 'Value',
     filterValues: 'Values',
     filterAddFilter: 'Add filter',
+    filterRemove: 'Remove filter',
     filterApply: 'Apply',
     filterClearAll: 'Clear all',
     rangeFrom: 'From',
@@ -86,9 +87,13 @@ export const DEFAULT_LOCALE_TEXT: DataTableLocaleText = {
     selectedRows: (count) => `${count} selected`,
     clearSelection: 'Clear',
     copy: 'Copy',
+    selectRow: 'Select row',
+    selectAllRows: 'Select all rows',
 
     // Overlays & rows
     noRows: 'No rows',
+    loadError: "Couldn't load the data.",
+    loadErrorRetry: 'Retry',
     expandRow: 'Expand row',
     collapseRow: 'Collapse row',
     rowActions: 'Row actions',
@@ -112,6 +117,10 @@ export const DEFAULT_LOCALE_TEXT: DataTableLocaleText = {
     columnMenuClearFilter: 'Clear filter',
     columnMenuHide: 'Hide column',
     columnMenuManageColumns: 'Manage columns',
+    columnMenuGroupBy: 'Group by this column',
+    columnMenuUngroup: 'Stop grouping by this column',
+    groupRowCount: (count) => `(${count})`,
+    selectGroup: 'Select group',
     columnMenuAutosize: 'Autosize this column',
 
     // Pagination

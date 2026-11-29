@@ -41,6 +41,18 @@ semantics so *select all* works across server pages without loading every row. W
 | `renderBulkActions` | `(selection) => ReactNode` | — | Custom action buttons. |
 | `onSelectionChange` | `(selection) => void` | — | Selection changed. |
 
+### Select all: `'page'` vs `'all'`
+
+- **`selectMode="page"`** (default): the header checkbox adds or removes **only the current page's
+  rows**. Rows you picked on other pages stay selected, and the header shows half-checked only when some
+  rows on *this* page are selected. The bulk bar's **Clear** (and `apiRef.current.selection.deselectAll()`)
+  clears every page.
+- **`selectMode="all"`**: the header selects every row in the dataset (an `exclude` list), including
+  rows not loaded yet.
+
+The checkboxes are labelled for screen readers ("Select row", "Select all rows"); change the text with
+the `selectRow` / `selectAllRows` [locale keys](/features/localization).
+
 The bulk-actions bar defaults to the primary palette; **retint it** with the `--dt-bulkbar-bg` /
 `--dt-bulkbar-fg` tokens, `styleOverrides.bulkActionsToolbar`, or `slotProps.bulkActionsToolbar` — see
 [Toolbar → Bulk-actions bar](/features/toolbar#bulk-actions-bar).

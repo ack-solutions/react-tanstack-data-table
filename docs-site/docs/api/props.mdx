@@ -39,7 +39,9 @@ linked from each section.
 | `idKey` | `keyof T` | `'id'` | Shorthand row-id field. |
 | `dataMode` | `'client' \| 'server'` | `'client'` | Client-held or server-fetched. |
 | `onFetchData` | `(filters, meta) => Promise<{ data, total }>` | — | Server fetch handler. |
-| `initialState` | `Partial<TableState>` | — | Initial sorting/pagination/pinning/visibility/sizing/density. |
+| `onFetchError` | `(error, meta) => void` | — | `onFetchData` rejected; with no rows the grid shows a load-error overlay with Retry. |
+| `onRefreshData` | `(context) => void \| Promise<void>` | — | Called on refresh / reload (toolbar Refresh, `api.data.refresh()`), e.g. to run a React Query `refetch`. |
+| `initialState` | `Partial<TableState>` | — | Initial sorting / pagination / pinning / visibility / sizing / density / grouping / pivot. |
 | `stateKey` | `string` | — | Persist view state under this key (see [State persistence](#state-persistence)). |
 | `persist` | `PersistOptions` | — | Tune persistence: `storage` (`'local'`/`'session'`/custom), `include`, `debounceMs`. |
 | `onDataStateChange` | `(state) => void` | — | Any table-state change. |
@@ -90,6 +92,18 @@ See [Columns](/features/columns) · [Column pinning](/features/pinning) · [Cell
 | `enableColumnVisibility` | `boolean` | `true` | Show/hide checkboxes in the toolbar columns panel. |
 | `enableColumnMenu` | `boolean` | `true` | Per-column header **⋮** menu (sort, hide, autosize). Opt one column out with `columnDef.disableColumnMenu`. |
 | `onColumnOrderChange` / `onColumnPinningChange` / `onColumnVisibilityChange` / `onColumnSizingChange` | `(state) => void` | — | Observe each column-layout change — see [Events](/resources/events). |
+
+## Grouping, totals & pivoting
+
+See [Row grouping](/features/row-grouping) · [Aggregation](/features/aggregation) · [Pivoting](/features/pivoting). All three work on client data.
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `enableRowGrouping` | `boolean` | `false` | Group rows by columns (`initialState.grouping`, the column ⋮ menu, `api.grouping`), with subtotals from each column's `aggregation`. |
+| `onRowGroupingChange` | `(grouping: string[]) => void` | — | The grouped column ids changed (outermost first). |
+| `enableAggregation` | `boolean` | `false` | A footer summary row with each column's `aggregation` total. |
+| `enablePivoting` | `boolean` | `false` | Turn the rows into a summary table (`initialState.pivot`, `api.pivot.setPivotModel`). |
+| `onPivotModelChange` | `(model: PivotModel \| null) => void` | — | The pivot changed (`null` = the normal table). |
 
 ## Appearance & layout
 
@@ -157,7 +171,7 @@ to the built-in.
 | `header`, `headerRow`, `headerCell` | header parts |
 | `body`, `row`, `cell`, `detailPanel` | body parts |
 | `footer`, `pagination` | footer / pagination |
-| `loadingOverlay`, `noRowsOverlay` | overlays |
+| `loadingOverlay`, `noRowsOverlay`, `errorOverlay` | overlays |
 
 ### Toolbar & control slots
 
@@ -168,6 +182,7 @@ to the built-in.
 | `columnFilterControl`, `columnVisibilityControl`, `densityControl` | toolbar menus |
 | `viewsControl` | saved-views control |
 | `exportButton`, `refreshButton`, `resetButton` | toolbar buttons |
+| `columnPinningControl` | deprecated and ignored — pinning lives in the column ⋮ menu and the Columns panel |
 | `bulkActionsToolbar` | selection bulk-actions bar |
 
 Each control is both **swappable** (`slots.<key>`) and **injectable** (`slotProps.<key>`) — pass a
@@ -185,6 +200,10 @@ Swap in your own set (e.g. lucide); defaults are built-in line icons. See [Custo
 | `densityIcon`, `exportIcon`, `refreshIcon`, `resetIcon` | toolbar buttons |
 | `sortIconAsc`, `sortIconDesc` | header sort |
 | `expandIcon`, `collapseIcon` | row expand / collapse |
+| `viewsIcon` | saved views |
+| `gridViewIcon`, `listViewIcon` | grid / list view toggle |
+| `moreActionsIcon` | row-actions overflow menu |
+| `columnMenuIcon` | header ⋮ column menu |
 
 `slotProps` accepts the same keys, plus **`selectionColumn`** / **`expandColumn`** / **`actionsColumn`** to
 configure the auto-generated checkbox / expander / row-actions columns — e.g.

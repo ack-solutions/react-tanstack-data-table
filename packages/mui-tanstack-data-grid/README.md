@@ -12,7 +12,8 @@ A lightweight, fully-featured React **data grid** built on the headless **TanSta
   `components.MuiTanstackDataGrid` (`defaultProps` / `styleOverrides`), `--dt-*` CSS variables, or `sx` —
   exactly like MUI X DataGrid.
 - **All features free** — sorting, global + column filtering, pagination, selection + bulk actions,
-  pinning, reordering, resizing, row expansion, virtualization, CSV + (lazy) Excel export.
+  pinning, reordering, resizing, row expansion, row grouping, pivoting, virtualization, CSV + (lazy)
+  Excel export, and standalone Columns / Filter panels you can place outside the grid.
 - **Headless escape hatch** — `useDataTable()` for full control without the default UI.
 
 ## Install
@@ -21,7 +22,11 @@ A lightweight, fully-featured React **data grid** built on the headless **TanSta
 npm install @ackplus/mui-tanstack-data-grid
 ```
 
-Published on npm. Docs: https://ack-solutions.github.io/react-tanstack-data-table/docs/
+Published on npm. Docs: https://ack-solutions.github.io/react-tanstack-data-table/docs/ ·
+[Changelog](https://ack-solutions.github.io/react-tanstack-data-table/docs/changelog) ·
+[Releases](https://github.com/ack-solutions/react-tanstack-data-table/releases)
+
+Works with **MUI 5, 6, 7 and 9** (Material UI has no v8) and **React 18 / 19**; CI tests every one.
 
 ### Excel export: the optional `xlsx` peer, or your own writer
 
@@ -109,4 +114,4 @@ full icon set. Expose icons as [`slots`](https://ack-solutions.github.io/react-t
 so consumers can swap in their own. The repo has no ESLint config, so the rule is enforced by a test —
 `tests/no-barrel-icons.test.cjs` fails the build if a bare `@mui/icons-material` import reappears.
 
-Plan & parity tracking: see [`/rebuild`](../../rebuild/PLAN.md).
+Plan & parity tracking: see [`rebuild/PLAN.md`](https://github.com/ack-solutions/react-tanstack-data-table/blob/main/rebuild/PLAN.md).

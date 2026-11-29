@@ -12,6 +12,7 @@ import type { Row } from '@tanstack/react-table';
 
 import type { DataTableRowAction } from '../../types/data-table.types';
 import { useLocaleText } from '../../locale/locale-context';
+import { menuListProps } from '../../utils/mui-compat';
 
 export interface ActionsCellProps<T> {
     row: Row<T>;
@@ -79,7 +80,7 @@ export function ActionsCell<T>({ row, getRowActions, display = 'auto', moreIcon 
                 open={!!anchor}
                 onClose={() => setAnchor(null)}
                 onClick={(e) => e.stopPropagation()}
-                MenuListProps={{ 'aria-label': locale.rowActions }}
+                {...menuListProps({ 'aria-label': locale.rowActions })}
                 anchorOrigin={{ vertical: 'bottom', horizontal: menuHoriz }}
                 transformOrigin={{ vertical: 'top', horizontal: menuHoriz }}
             >

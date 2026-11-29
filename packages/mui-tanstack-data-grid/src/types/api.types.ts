@@ -1,3 +1,4 @@
+import type { DataTableLocaleText } from './locale.types';
 import type {
     ColumnPinningState,
     RowPinningState,
@@ -10,7 +11,7 @@ import type {
 import type { ColumnFilterState } from './filter.types';
 import type { SelectionState } from './selection.types';
 import type { ServerExportResult, ExportMode, ExportScope } from './export.types';
-import type { TableState, TableFilters, PaginationModel } from './state.types';
+import type { TableState, TableFilters, PaginationModel, PivotModel } from './state.types';
 import type { DataTableDensity } from '../theme/tokens';
 import type { SavedView } from './views.types';
 
@@ -34,6 +35,7 @@ export type ResetLayoutAction =
     | 'columnSizing'
     | 'columnVisibility'
     | 'rowPinning'
+    | 'grouping'
     | 'filters'
     | 'sorting'
     | 'pagination';
@@ -64,6 +66,10 @@ export interface SavedLayout {
     columnSizing: Record<string, number>;
     columnPinning: ColumnPinningState;
     rowPinning?: RowPinningState;
+    /** Row grouping (column ids); omitted when nothing is grouped. */
+    grouping?: string[];
+    /** The pivot; omitted when the table isn't pivoted. */
+    pivot?: PivotModel | null;
     pagination?: PaginationModel;
     globalFilter?: string;
     columnFilter?: ColumnFilterState;
@@ -74,31 +80,46 @@ export interface SavedLayout {
 /** Imperative handle exposed via `apiRef`. */
 export interface DataTableApi<T = any> {
     table: {
+        /** The underlying TanStack `Table` instance, for anything the grid API doesn't cover. */
         getTable: () => Table<T>;
     };
 
     columnVisibility: {
+        /** Show a hidden column. */
         showColumn: (columnId: string) => void;
+        /** Hide a column. */
         hideColumn: (columnId: string) => void;
+        /** Show the column if hidden, hide it if shown. */
         toggleColumn: (columnId: string) => void;
+        /** Show every column. */
         showAllColumns: () => void;
+        /** Hide every column that can be hidden. */
         hideAllColumns: () => void;
+        /** Back to `initialState.columnVisibility`. */
         resetColumnVisibility: () => void;
         /** Open the toolbar "Columns" management panel (registered by the toolbar; no-op if it isn't mounted). */
         openPanel: () => void;
     };
 
     columnOrdering: {
+        /** Set the full column order (ids, left to right). */
         setColumnOrder: (columnOrder: ColumnOrderState) => void;
+        /** Move one column to a position in the current order. */
         moveColumn: (columnId: string, toIndex: number) => void;
+        /** Back to `initialState.columnOrder` (or the `columns` order). */
         resetColumnOrder: () => void;
     };
 
     columnPinning: {
+        /** Pin a column to the left (inline-start) edge. */
         pinColumnLeft: (columnId: string) => void;
+        /** Pin a column to the right (inline-end) edge. */
         pinColumnRight: (columnId: string) => void;
+        /** Unpin a column. */
         unpinColumn: (columnId: string) => void;
+        /** Set the whole pinning state: `{ left: ids, right: ids }`. */
         setPinning: (pinning: ColumnPinningState) => void;
+        /** Back to `initialState.columnPinning` (and the default pins of the built-in columns). */
         resetColumnPinning: () => void;
     };
 
@@ -110,23 +131,59 @@ export interface DataTableApi<T = any> {
         saveRowEdit: () => void;
         /** Discard the row being edited. */
         cancelRowEdit: () => void;
+        /** Id of the row in edit mode, or `null`. */
         getEditingRowId: () => string | null;
+        /** Whether this row is in edit mode. */
         isRowInEditMode: (rowId: string) => boolean;
     };
 
+    /** Pivoting (`enablePivoting`, client data). */
+    pivot: {
+        /** Show a pivot table (`null` = back to the normal table). */
+        setPivotModel: (model: PivotModel | null) => void;
+        /** The current pivot model, or `null`. */
+        getPivotModel: () => PivotModel | null;
+    };
+
+    /** Row grouping (`enableRowGrouping`, client data). */
+    grouping: {
+        /** Set the grouped columns, outermost first (`[]` ungroups). */
+        setGrouping: (columnIds: string[]) => void;
+        /** Add a column as the innermost grouping level. */
+        groupByColumn: (columnId: string) => void;
+        /** Stop grouping by a column. */
+        ungroupColumn: (columnId: string) => void;
+        /** Remove all grouping. */
+        clearGrouping: () => void;
+        /** The grouped column ids, outermost first. */
+        getGrouping: () => string[];
+        /** Expand every group (`true`) or collapse every group (`false`). */
+        expandAllGroups: (expanded: boolean) => void;
+    };
+
     rowPinning: {
+        /** Pin a row to the top band (client data only). */
         pinRowTop: (rowId: string) => void;
+        /** Pin a row to the bottom band (client data only). */
         pinRowBottom: (rowId: string) => void;
+        /** Unpin a row. */
         unpinRow: (rowId: string) => void;
+        /** Set the whole row-pinning state: `{ top: ids, bottom: ids }`. */
         setRowPinning: (pinning: RowPinningState) => void;
+        /** Back to `initialState.rowPinning`. */
         resetRowPinning: () => void;
+        /** The pinned row ids: `{ top, bottom }`. */
         getPinnedRowIds: () => RowPinningState;
     };
 
     columnResizing: {
+        /** Set a column's width in px. */
         resizeColumn: (columnId: string, width: number) => void;
+        /** Fit a column to its widest rendered cell (the header double-click). */
         autoSizeColumn: (columnId: string) => void;
+        /** Fit every resizable column to its content. */
         autoSizeAllColumns: () => void;
+        /** Back to `initialState.columnSizing` (or the column `size`s). */
         resetColumnSizing: () => void;
     };
 
@@ -141,12 +198,19 @@ export interface DataTableApi<T = any> {
     };
 
     filtering: {
+        /** Set the quick-search text (resets to page 1). */
         setGlobalFilter: (filter: string) => void;
+        /** Clear the quick-search text. */
         clearGlobalFilter: () => void;
+        /** Replace the column-filter state; `isApply: true` applies it (resets the page, refetches in server mode). */
         setColumnFilters: (filters: ColumnFilterState, isApply?: boolean) => void;
+        /** Add an applied rule for a column (e.g. `addColumnFilter('age', 'greaterThan', 30)`). */
         addColumnFilter: (columnId: string, operator: string, value: any) => void;
+        /** Remove one applied rule by its rule id. */
         removeColumnFilter: (filterId: string) => void;
+        /** Remove every column-filter rule (applied and pending). */
         clearAllFilters: () => void;
+        /** Back to `initialState.columnFilter`, applied. */
         resetFilters: () => void;
         /** Open the toolbar column-filter panel with a rule pre-targeting `columnId` (registered by the filter control; no-op if it isn't mounted). */
         openColumnFilter: (columnId: string) => void;
@@ -155,57 +219,100 @@ export interface DataTableApi<T = any> {
     };
 
     sorting: {
+        /** Set the full sort model: `[{ id, desc }]`. */
         setSorting: (sorting: SortingState) => void;
+        /** Sort by one column: `'asc'`, `'desc'`, or `false` to unsort it. */
         sortColumn: (columnId: string, direction: 'asc' | 'desc' | false) => void;
+        /** Remove all sorting. */
         clearSorting: () => void;
+        /** Back to `initialState.sorting`. */
         resetSorting: () => void;
     };
 
     pagination: {
+        /** Go to a page (0-based), clamped to the pages that exist. */
         goToPage: (pageIndex: number) => void;
+        /** Next page (stays on the last page). */
         nextPage: () => void;
+        /** Previous page (stays on the first page). */
         previousPage: () => void;
+        /** Change the page size and go to page 1. */
         setPageSize: (pageSize: number) => void;
+        /** Go to page 1. */
         goToFirstPage: () => void;
+        /** Go to the last page. */
         goToLastPage: () => void;
+        /** Back to `initialState.pagination`. */
         resetPagination?: () => void;
     };
 
     selection: {
+        /** Select a row (respects `isRowSelectable`). */
         selectRow: (rowId: string) => void;
+        /** Deselect a row. */
         deselectRow: (rowId: string) => void;
+        /** Select the row if not selected, deselect it if selected. */
         toggleRowSelection: (rowId: string) => void;
+        /** `selectMode="page"`: add the current page's rows. `"all"`: select every row. */
         selectAll: () => void;
+        /** Clear the whole selection (every page). */
         deselectAll: () => void;
+        /** What the header checkbox does: select / deselect the page (or everything in `"all"` mode). */
         toggleSelectAll: () => void;
+        /** The selection as `{ ids, type: 'include' | 'exclude' }` (`exclude` after select-all in `"all"` mode). */
         getSelectionState: () => SelectionState;
+        /** How many rows are selected (in `"all"` mode: total minus the excluded ids). */
         getSelectedCount: () => number;
+        /** The selected rows that are loaded (server mode: the current page only). */
         getSelectedRows: () => Row<T>[];
+        /** Whether a row is selected. */
         isRowSelected: (rowId: string) => boolean;
     };
 
     data: {
+        /** Re-run `onFetchData` with the current state and call `onRefreshData`. `true` / `{ resetPagination: true }` goes to page 1. */
         refresh: (options?: DataRefreshApiInput) => void;
+        /** Like `refresh`, with `meta.reason: 'reload'`. */
         reload: (options?: DataRefreshApiOptions) => void;
+        /** Reset the grid's whole state (columns, filters, sorting, page, selection, expansion) to its initial values, then reload. */
         resetAll: () => void;
+        /** All rows the grid holds (client: the full data; server: the loaded page). A copy. */
         getAllData: () => T[];
+        /** A row's data by id (any loaded row, not just the current page). */
         getRowData: (rowId: string) => T | undefined;
+        /** The row at a display index on the current page. */
         getRowByIndex: (index: number) => T | undefined;
+        /** Merge changes into a row (by id). The grid keeps a local copy until a new `data` prop or fetch replaces it. */
         updateRow: (rowId: string, updates: Partial<T>) => void;
+        /** Merge changes into the row at an index in the data. */
         updateRowByIndex: (index: number, updates: Partial<T>) => void;
+        /** Insert a row (at `index`, default the end). */
         insertRow: (newRow: T, index?: number) => void;
+        /** Remove a row by id. */
         deleteRow: (rowId: string) => void;
+        /** Remove the row at an index in the data. */
         deleteRowByIndex: (index: number) => void;
+        /** Remove the selected rows and clear the selection. No-op after select-all in `selectMode="all"` (no explicit id list). */
         deleteSelectedRows: () => void;
+        /** Replace every row. */
         replaceAllData: (newData: T[]) => void;
+        /** Merge changes into several rows: `[{ rowId, data }]`. */
         updateMultipleRows: (updates: Array<{ rowId: string; data: Partial<T> }>) => void;
+        /** Insert several rows (at `startIndex`, default the end). */
         insertMultipleRows: (newRows: T[], startIndex?: number) => void;
+        /** Remove several rows by id. */
         deleteMultipleRows: (rowIds: string[]) => void;
+        /** Set one field of a row (by id). */
         updateField: (rowId: string, fieldName: keyof T, value: any) => void;
+        /** Set one field of the row at an index in the data. */
         updateFieldByIndex: (index: number, fieldName: keyof T, value: any) => void;
+        /** Rows matching a predicate (searches all held rows, ignoring filters). */
         findRows: (predicate: (row: T) => boolean) => T[];
+        /** Index in the data of the first row matching a predicate, or `-1`. */
         findRowIndex: (predicate: (row: T) => boolean) => number;
+        /** Number of rows held (before filtering). */
         getDataCount: () => number;
+        /** Number of rows after filtering (client filtering). */
         getFilteredDataCount: () => number;
     };
 
@@ -221,14 +328,19 @@ export interface DataTableApi<T = any> {
         resetLayout: () => void;
         /** `resetLayout()` + reload the data. */
         resetAll: () => void;
+        /** Snapshot of the layout (columns, sizing, pinning, filters, sorting, page, density) to persist yourself. */
         saveLayout: () => SavedLayout;
+        /** Apply a snapshot from `saveLayout()` (missing keys are left as they are). */
         restoreLayout: (layout: Partial<SavedLayout>) => void;
     };
 
     /** Saved/named views — capture the current layout as a named preset and switch between them. */
     views: {
+        /** All saved views. */
         listViews: () => SavedView[];
+        /** Id of the active view, or `null` for the default. */
         getActiveViewId: () => string | null;
+        /** The active view, or `null` for the default. */
         getActiveView: () => SavedView | null;
         /** Capture the current layout as a new named view and make it active. */
         saveView: (name: string) => SavedView;
@@ -236,7 +348,9 @@ export interface DataTableApi<T = any> {
         updateView: (id: string) => void;
         /** Apply a saved view's layout and make it active. */
         applyView: (id: string) => void;
+        /** Rename a view. */
         renameView: (id: string, name: string) => void;
+        /** Delete a view. Deleting the active one switches back to the default view and resets the layout. */
         deleteView: (id: string) => void;
         /** Clear the active view and reset the layout to its initial state. */
         resetView: () => void;
@@ -245,20 +359,37 @@ export interface DataTableApi<T = any> {
     };
 
     state: {
+        /** The full TanStack table state. */
         getTableState: () => Partial<TableState>;
+        /** The column-filter state: applied `filters` + `logic`, and the `pending*` drafts. */
         getCurrentFilters: () => ColumnFilterState;
+        /** The sort model: `[{ id, desc }]`. */
         getCurrentSorting: () => SortingState;
+        /** The page: `{ pageIndex, pageSize }`. */
         getCurrentPagination: () => PaginationModel;
+        /** Same as `selection.getSelectionState()`. */
         getCurrentSelection: () => SelectionState;
+        /** The quick-search text. */
         getGlobalFilter: () => string;
+        /** The resolved UI strings (your `localeText` merged over the English defaults). */
+        getLocaleText: () => DataTableLocaleText;
     };
+
+    /**
+     * Call `listener` after every grid render (state, data or prop change). Returns the
+     * unsubscribe function. Used by `<GridColumnsPanel>` / `<GridFilterPanel>` / `useGridApi`
+     * to stay in sync with a grid rendered elsewhere.
+     */
+    subscribe: (listener: () => void) => () => void;
 
     export: {
         /** Export to CSV using the active (or per-call) export mode. */
         exportCSV: (options?: DataTableExportApiOptions) => Promise<void>;
         /** Export to XLSX (small/medium only — Excel caps at 1,048,576 rows). */
         exportExcel: (options?: DataTableExportApiOptions) => Promise<void>;
+        /** Whether an export is running. */
         isExporting: () => boolean;
+        /** Abort the running export. */
         cancelExport: () => void;
     };
 }

@@ -57,8 +57,8 @@ In [server mode](/features/server-side) you control the **data** by returning it
 ## 4. Persist across reloads
 
 Give the grid a stable `stateKey` and it remembers its view — pagination, sort, quick-search, column
-filters, column order / width / visibility / pinning, and density — across reloads and remounts, with **no
-save/restore wiring**:
+filters, column order / width / visibility / pinning, row grouping, the pivot, and density — across reloads
+and remounts, with **no save/restore wiring**:
 
 ```tsx
 <DataTable columns={columns} data={rows} stateKey="expenses" enablePagination enableColumnPinning />

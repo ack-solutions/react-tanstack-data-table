@@ -30,6 +30,7 @@ export type DataTableClassKey =
     | 'body'
     | 'row'
     | 'cell'
+    | 'cellContent'
     | 'listItem'
     | 'footerRow'
     | 'pinnedTopBand'
@@ -38,7 +39,10 @@ export type DataTableClassKey =
     | 'footer'
     | 'pagination'
     | 'loadingOverlay'
-    | 'noRowsOverlay';
+    | 'noRowsOverlay'
+    | 'errorOverlay'
+    | 'columnsPanel'
+    | 'filterPanel';
 
 declare module '@mui/material/styles' {
     // Enables components.MuiTanstackDataGrid.styleOverrides.<slot>

@@ -14,6 +14,8 @@ import { useState, type ReactElement } from 'react';
 import { EyeFeatherIcon, EyeOffFeatherIcon } from '../icons';
 import { DEFAULT_ACTIONS_COLUMN_ID } from '../../types/column.types';
 import type { UseDataTableResult } from '../../core/use-data-table';
+import type { DataTableApi } from '../../types/api.types';
+import type { DataTableLocaleText } from '../../types/locale.types';
 
 const columnLabel = (col: any): string => {
     const header = col.columnDef?.header;
@@ -30,11 +32,22 @@ export interface ColumnsPanelProps<T> {
     enableColumnReordering?: boolean;
 }
 
-export function ColumnsPanel<T extends Record<string, any>>(props: ColumnsPanelProps<T>): ReactElement {
-    const { engine, anchorEl, open, onClose, enableColumnVisibility, enableColumnPinning, enableColumnReordering } = props;
-    const { table, api } = engine;
-    const locale = engine.localeText;
-    const menuHoriz = useTheme().direction === 'rtl' ? 'left' : 'right';
+export interface ColumnsPanelContentProps {
+    table: any;
+    api: DataTableApi<any>;
+    locale: DataTableLocaleText;
+    /** The grid's column order (display order of the list). */
+    columnOrder: string[];
+    enableColumnVisibility?: boolean;
+    enableColumnPinning?: boolean;
+    enableColumnReordering?: boolean;
+    /** Shows a Done button (the toolbar closes its popover with it). */
+    onDone?: () => void;
+}
+
+/** The Columns panel body — shared by the toolbar popover and `<GridColumnsPanel>`. */
+export function ColumnsPanelContent(props: ColumnsPanelContentProps): ReactElement {
+    const { table, api, locale, columnOrder, enableColumnVisibility, enableColumnPinning, enableColumnReordering, onDone } = props;
 
     const dataCols = table.getAllLeafColumns().filter((c: any) => !c.id.startsWith('_'));
     const [dragId, setDragId] = useState<string | null>(null);
@@ -42,7 +55,7 @@ export function ColumnsPanel<T extends Record<string, any>>(props: ColumnsPanelP
     // Display order DERIVES from the engine each render (sorted by columnOrder),
     // so Reset / header-drag / any external change stays in sync — no stale local
     // copy. Reorder is committed to the engine on drop, which re-derives this.
-    const orderState = engine.state.columnOrder;
+    const orderState = columnOrder;
     const orderedCols: any[] = orderState && orderState.length
         ? [...dataCols].sort((a, b) => {
             const ia = orderState.indexOf(a.id);
@@ -84,14 +97,7 @@ export function ColumnsPanel<T extends Record<string, any>>(props: ColumnsPanelP
     };
 
     return (
-        <Popover
-            open={open}
-            anchorEl={anchorEl}
-            onClose={onClose}
-            anchorOrigin={{ vertical: 'bottom', horizontal: menuHoriz }}
-            transformOrigin={{ vertical: 'top', horizontal: menuHoriz }}
-            slotProps={{ paper: { elevation: 3, sx: { mt: 0.75, borderRadius: 2, width: 320 } } }}
-        >
+        <>
             <Typography variant="subtitle2" sx={{ px: 2, py: 1.25 }}>
                 {locale.columnsManageTitle}
             </Typography>
@@ -175,10 +181,39 @@ export function ColumnsPanel<T extends Record<string, any>>(props: ColumnsPanelP
                 <Button size="small" color="inherit" onClick={handleReset}>
                     {locale.columnsReset}
                 </Button>
-                <Button size="small" variant="contained" disableElevation onClick={onClose}>
-                    {locale.columnsDone}
-                </Button>
+                {onDone ? (
+                    <Button size="small" variant="contained" disableElevation onClick={onDone}>
+                        {locale.columnsDone}
+                    </Button>
+                ) : null}
             </Box>
+        </>
+    );
+}
+
+/** The toolbar "Columns" popover. */
+export function ColumnsPanel<T extends Record<string, any>>(props: ColumnsPanelProps<T>): ReactElement {
+    const { engine, anchorEl, open, onClose, enableColumnVisibility, enableColumnPinning, enableColumnReordering } = props;
+    const menuHoriz = useTheme().direction === 'rtl' ? 'left' : 'right';
+    return (
+        <Popover
+            open={open}
+            anchorEl={anchorEl}
+            onClose={onClose}
+            anchorOrigin={{ vertical: 'bottom', horizontal: menuHoriz }}
+            transformOrigin={{ vertical: 'top', horizontal: menuHoriz }}
+            slotProps={{ paper: { elevation: 3, sx: { mt: 0.75, borderRadius: 2, width: 320 } } }}
+        >
+            <ColumnsPanelContent
+                table={engine.table}
+                api={engine.api}
+                locale={engine.localeText}
+                columnOrder={engine.state.columnOrder}
+                enableColumnVisibility={enableColumnVisibility}
+                enableColumnPinning={enableColumnPinning}
+                enableColumnReordering={enableColumnReordering}
+                onDone={onClose}
+            />
         </Popover>
     );
 }

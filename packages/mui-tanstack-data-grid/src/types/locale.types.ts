@@ -57,6 +57,8 @@ export interface DataTableLocaleText {
     filterValue: string;
     filterValues: string;
     filterAddFilter: string;
+    /** Accessible name of a filter rule's remove button. */
+    filterRemove: string;
     filterApply: string;
     filterClearAll: string;
     rangeFrom: string;
@@ -71,9 +73,17 @@ export interface DataTableLocaleText {
     selectedRows: (count: number) => string;
     clearSelection: string;
     copy: string;
+    /** Accessible name of a row's selection checkbox. */
+    selectRow: string;
+    /** Accessible name of the header "select all" checkbox. */
+    selectAllRows: string;
 
     // Overlays & rows
     noRows: string;
+    /** Shown when loading the data failed and there are no rows to show. */
+    loadError: string;
+    /** The retry button on the load-error overlay. */
+    loadErrorRetry: string;
     expandRow: string;
     collapseRow: string;
     rowActions: string;
@@ -97,6 +107,12 @@ export interface DataTableLocaleText {
     columnMenuClearFilter: string;
     columnMenuHide: string;
     columnMenuManageColumns: string;
+    columnMenuGroupBy: string;
+    columnMenuUngroup: string;
+    /** The row count shown next to a group's value, e.g. `(12)`. */
+    groupRowCount: (count: number) => string;
+    /** Accessible name of a group row's checkbox (selects every row in the group). */
+    selectGroup: string;
     /** @deprecated Autosize was removed from the column menu (still available via double-click on the resize handle). */
     columnMenuAutosize: string;
 

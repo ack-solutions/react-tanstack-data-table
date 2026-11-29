@@ -26,6 +26,14 @@ Set `type` on a `ColumnDef` to drive the operators and value input:
 | `boolean` | is |
 | `select` | equals, notEquals, in, notIn, isEmpty, isNotEmpty (uses `options`) |
 
+How values are matched (client-side filtering):
+
+- **Text** operators ignore case, including `equals`; a number in a text column matches the typed value.
+  Empty cells read as empty text.
+- **Number** comparisons skip empty cells: an empty cell is never `=`, `<` or `>` a value, but it does
+  pass `notEquals`. A rule with no value matches nothing.
+- **Select** compares option values as text, so option `'1'` matches a cell holding the number `1`.
+
 `between` (number & date) shows two inputs — a `{ from, to }` range, inclusive. Either bound may be left
 blank for an open-ended range (e.g. *from 100* with no upper bound).
 

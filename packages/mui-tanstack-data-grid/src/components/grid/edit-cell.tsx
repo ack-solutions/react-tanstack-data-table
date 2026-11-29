@@ -11,6 +11,7 @@ import { createElement, useRef, useState, type KeyboardEvent, type ReactElement 
 import type { Column, Row } from '@tanstack/react-table';
 
 import { coerceEditValue } from '../../utils/table-helpers';
+import { textFieldInnerProps } from '../../utils/mui-compat';
 
 export interface EditCellProps<T> {
     column: Column<T, any>;
@@ -110,10 +111,12 @@ export function EditCell<T>({ column, row, initialValue, align, onCommit, onCanc
             onKeyDown={onKeyDown}
             // Cell mode commits on blur; row mode never auto-commits (Save commits the row).
             onBlur={() => { if (!isRowMode) commitValue(localValue); }}
-            // No underline — the editing cell shows a full-cell ring instead.
-            InputProps={{ disableUnderline: true }}
-            // Logical alignment (matches the display cell) so it doesn't jump under RTL.
-            inputProps={{ style: { textAlign: align === 'center' ? 'center' : align === 'right' ? 'end' : 'start', padding: 0, fontSize: 'inherit' } }}
+            {...textFieldInnerProps({
+                // No underline — the editing cell shows a full-cell ring instead.
+                input: { disableUnderline: true },
+                // Logical alignment (matches the display cell) so it doesn't jump under RTL.
+                htmlInput: { style: { textAlign: align === 'center' ? 'center' : align === 'right' ? 'end' : 'start', padding: 0, fontSize: 'inherit' } },
+            })}
             sx={{ '& .MuiInputBase-root': { height: '100%', fontSize: 'inherit' } }}
         />
     );

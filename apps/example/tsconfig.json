@@ -2,7 +2,16 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "types": ["vite/client", "node"],
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    // Type-check against the grid's BUILT declarations, like an app installing it from npm.
+    // Both packages add options to TanStack's ColumnDef and disagree on `editComponent`
+    // (v1: a filter input; v2: a cell editor). Compiled together from source that's an
+    // error; from their .d.ts files skipLibCheck applies, as it does in a real app.
+    // Build the package first (`pnpm --filter ./packages/mui-tanstack-data-grid build`).
+    "paths": {
+      "@ackplus/react-tanstack-data-table": ["packages/react-tanstack-data-table/src/index.ts"],
+      "@ackplus/mui-tanstack-data-grid": ["packages/mui-tanstack-data-grid/dist/types/index.d.ts"]
+    }
   },
   "include": ["src"]
 }

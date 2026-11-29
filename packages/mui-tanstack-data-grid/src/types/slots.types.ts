@@ -31,6 +31,8 @@ export interface DataTableSlots {
     // ── Overlays ──────────────────────────────────────────────
     loadingOverlay?: ComponentType<any>;
     noRowsOverlay?: ComponentType<any>;
+    /** Shown when loading failed and there are no rows; receives `{ error, onRetry }`. */
+    errorOverlay?: ComponentType<any>;
 
     // ── Toolbar & controls ────────────────────────────────────
     toolbar?: ComponentType<any>;
@@ -44,6 +46,7 @@ export interface DataTableSlots {
      * Columns panel ({@link columnVisibilityControl}) and the per-column header menu.
      * This key was never read; use `columnVisibilityControl` or `apiRef.current.columnPinning`.
      */
+    /** @deprecated Not rendered: pinning lives in the column ⋮ menu and the Columns panel. Ignored. */
     columnPinningControl?: ComponentType<any>;
     densityControl?: ComponentType<any>;
     viewsControl?: ComponentType<any>;

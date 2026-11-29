@@ -37,6 +37,8 @@ export const DEFAULT_PERSIST_KEYS: (keyof TableState)[] = [
     'columnSizing',
     'columnOrder',
     'columnPinning',
+    'grouping',
+    'pivot',
     'density',
 ];
 

@@ -3,39 +3,76 @@ title: Columns Panel
 sidebar_label: Columns Panel
 ---
 
+import LiveDemo from '@site/src/demo/LiveDemo';
+import { ColumnsPanelDemo } from '@site/src/demo/demos';
+
 # Columns Panel
 
-:::info[Coming soon]
-A **standalone, embeddable Columns Panel** component — the show/hide · pin · reorder UI as a component you
-can mount **outside** the grid (in a drawer, a settings dialog, your own toolbar) — is on the roadmap.
-The same panel already ships **inside the toolbar** today.
-:::
+The toolbar's **Columns** panel (show / hide, drag to reorder, pin) is also a standalone component,
+`<GridColumnsPanel>`. Put it anywhere: a sidebar, a drawer, a settings dialog. It works through the grid's
+`apiRef`, so it stays in sync with the grid and the toolbar's Columns button.
 
-## Available today
-
-The columns panel is built in — enable it and it appears in the [toolbar](/features/toolbar) as a
-**Columns** button that opens a popover to toggle visibility (and pin / reorder when those features are on):
+<LiveDemo>{() => <ColumnsPanelDemo />}</LiveDemo>
 
 ```tsx
-<DataTable
-  columns={columns}
-  data={rows}
-  enableColumnVisibility   // show/hide checkboxes
-  enableColumnPinning      // + pin left / right
-  enableColumnReordering   // + drag to reorder
-/>
+import { useRef } from 'react';
+import { DataTable, GridColumnsPanel, type DataTableApi } from '@ackplus/mui-tanstack-data-grid';
+
+function UsersPage() {
+  const apiRef = useRef<DataTableApi<User> | null>(null);
+  return (
+    <Stack direction="row" spacing={2}>
+      <GridColumnsPanel apiRef={apiRef} sx={{ width: 280 }} />
+      <DataTable
+        apiRef={apiRef}
+        columns={columns}
+        data={rows}
+        enableColumnVisibility   // show / hide toggles
+        enableColumnPinning      // pin buttons
+        enableColumnReordering   // drag to reorder
+      />
+    </Stack>
+  );
+}
 ```
 
-Drive the same actions programmatically through [`apiRef`](/api/api-ref) — e.g.
-`apiRef.current.columnVisibility.hideColumn('email')`,
-`apiRef.current.columnPinning.pinColumnLeft('name')` — so you can already build a custom panel against the
-public API. The planned component will package that panel for reuse without wiring it yourself.
+## How it behaves
 
-## What the standalone component will add
+- **The grid decides the features.** A control only appears when the grid has that feature on: no pin
+  buttons without `enableColumnPinning`, and so on. The panel's own `enable*` props can turn a feature off
+  for the panel (for example a panel that only shows and hides), not on.
+- **Anywhere in the tree.** The panel can come before or after the grid, or mount before the grid does
+  (a lazy route, a grid behind a tab). It renders nothing until the grid is there.
+- **Same strings.** Labels come from the grid's [`localeText`](/features/localization).
+- **Themeable.** The root is the `columnsPanel` slot:
+  `components.MuiTanstackDataGrid.styleOverrides.columnsPanel`.
+
+## Props
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `apiRef` | `RefObject<DataTableApi \| null>` | The `apiRef` you pass to `<DataTable>`. Required. |
+| `enableColumnVisibility` | `boolean` | `false` hides the show / hide toggles. |
+| `enableColumnPinning` | `boolean` | `false` hides the pin buttons. |
+| `enableColumnReordering` | `boolean` | `false` turns off drag-to-reorder. |
+| `onDone` | `() => void` | Shows a **Done** button that calls this (close your drawer). |
+| `className`, `sx` | | Style the root. |
+
+## Building your own
+
+Need a different layout? `useGridApi(apiRef)` gives your component the grid's API and re-renders it after
+every grid change. It returns `null` until the grid has mounted:
 
 ```tsx
-// Planned API (subject to change)
-import { ColumnsPanel } from '@ackplus/mui-tanstack-data-grid';
+import { useGridApi } from '@ackplus/mui-tanstack-data-grid';
 
-<ColumnsPanel apiRef={apiRef} />   // mount anywhere, driven by the grid's apiRef
+function HiddenCount({ apiRef }) {
+  const api = useGridApi(apiRef);
+  if (!api) return null;
+  const hidden = api.table.getTable().getAllLeafColumns().filter((c) => !c.getIsVisible()).length;
+  return <Chip label={`${hidden} hidden`} onClick={() => api.columnVisibility.showAllColumns()} />;
+}
 ```
+
+`apiRef.current.subscribe(listener)` is the low-level form: it calls `listener` after every grid render
+and returns the unsubscribe function.

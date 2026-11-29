@@ -1,7 +1,7 @@
 {
   "name": "@ackplus/mui-tanstack-data-grid",
   "type": "commonjs",
-  "version": "1.25.0",
+  "version": "1.26.0",
   "description": "A lightweight, fully-featured React data grid built on TanStack Table and MUI — div/CSS-Grid rendering (no HTML table), themeable like a MUI component. Successor to @ackplus/react-tanstack-data-table.",
   "keywords": [
     "react",
@@ -44,23 +44,29 @@
   "files": [
     "dist"
   ],
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.cjs.json && tsc -p tsconfig.esm.json && tsc -p tsconfig.types.json && node scripts/finalize-dist.mjs",
     "lint": "tsc -p tsconfig.json",
-    "test": "pnpm run build && node --test tests/*.test.cjs"
+    "test": "pnpm run build && node --test tests/*.test.cjs",
+    "typecheck:consumer": "tsc -p tests/types",
+    "test:compat": "node scripts/compat-test.mjs",
+    "docs:api": "node scripts/gen-api-docs.mjs"
   },
   "dependencies": {
     "@tanstack/react-table": "^8.21.3",
-    "@tanstack/react-virtual": "^3.13.18",
-    "dayjs": "^1.11.13"
+    "@tanstack/react-virtual": "^3.14.28",
+    "dayjs": "^1.11.23"
   },
   "peerDependencies": {
-    "@emotion/react": ">=11.0.0",
-    "@emotion/styled": ">=11.0.0",
-    "@mui/icons-material": "^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0 || ^9.0.0",
-    "@mui/material": "^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0 || ^9.0.0",
-    "react": ">=18.0.0 || ^19.0.0",
-    "react-dom": ">=18.0.0 || ^19.0.0",
+    "@emotion/react": "^11.0.0",
+    "@emotion/styled": "^11.0.0",
+    "@mui/icons-material": "^5.0.0 || ^6.0.0 || ^7.0.0 || ^9.0.0",
+    "@mui/material": "^5.0.0 || ^6.0.0 || ^7.0.0 || ^9.0.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0",
     "xlsx": ">=0.18.5"
   },
   "peerDependenciesMeta": {
@@ -71,8 +77,13 @@
   "devDependencies": {
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.0",
+    "@happy-dom/global-registrator": "^21.0.4",
     "@mui/icons-material": "^7.1.1",
     "@mui/material": "^7.1.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "typescript": "~5.8.3",

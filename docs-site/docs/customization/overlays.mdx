@@ -70,6 +70,24 @@ entirely:
 | --- | --- |
 | `loadingOverlay` | the skeleton/loading overlay |
 | `noRowsOverlay` | the empty-state overlay (`noRowsMessage` is the default's content) |
+| `errorOverlay` | shown when loading failed and there are no rows; receives `{ error, onRetry }` |
+
+## Load errors
+
+If `onFetchData` rejects, the grid keeps the rows it already shows and calls `onFetchError(error, meta)`.
+With nothing to show, it renders an error overlay ("Couldn't load the data." and a **Retry** button) instead
+of "No rows". The next successful load clears it.
+
+```tsx
+<DataTable
+  onFetchData={loadUsers}
+  onFetchError={(error) => toast.error(String(error))}
+  slots={{ errorOverlay: ({ error, onRetry }) => <MyErrorState error={error} onRetry={onRetry} /> }}
+/>
+```
+
+Change the default text with the `loadError` / `loadErrorRetry` [locale keys](/features/localization),
+or restyle it with `styleOverrides.errorOverlay`.
 
 :::tip[Keep the height stable]
 Give your custom overlay a min-height (or render inside a fixed [`height`](/features/layout) grid) so the

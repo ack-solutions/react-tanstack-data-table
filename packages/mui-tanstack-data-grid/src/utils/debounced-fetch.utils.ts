@@ -29,7 +29,7 @@ interface PendingRequest<T extends Record<string, any>> {
  */
 export function useDebouncedFetch<T extends Record<string, any>>(
     onFetchData:
-        | ((filters: Partial<TableFilters>, meta?: DataFetchMeta) => Promise<{ data: T[]; total: number }>)
+        | ((filters: Partial<TableFilters>, meta?: DataFetchMeta) => Promise<{ data: T[]; total: number }> | undefined)
         | undefined,
 ): UseDebouncedFetchReturn<T> {
     const [isLoading, setIsLoading] = useState(false);
@@ -78,7 +78,7 @@ export function useDebouncedFetch<T extends Record<string, any>>(
                     activeRequestCountRef.current += 1;
 
                     try {
-                        const result = await onFetchData(filters, options.meta);
+                        const result = (await onFetchData(filters, options.meta)) ?? null;
                         if (requestId === latestRequestIdRef.current) resolve(result);
                         else resolve(null);
                     } catch (error) {

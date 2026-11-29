@@ -8,7 +8,7 @@
  * numbers; rows are virtualized when enabled. Theming and density come from the
  * `--dt-*` tokens applied to the root.
  */
-import { Box, Skeleton, TablePagination } from '@mui/material';
+import { Box, Button, Skeleton } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { flexRender, type Column, type Header, type Row } from '@tanstack/react-table';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
@@ -18,7 +18,7 @@ import { SortAscFeatherIcon, SortDescFeatherIcon } from '../icons';
 import { useDataTableTokens } from '../../theme/use-data-table-tokens';
 import type { DataTableProps } from '../../types/data-table.types';
 import type { UseDataTableResult } from '../../core/use-data-table';
-import { GridRoot, GridScroller, GridGrid, GridHeader, GridHeaderRow, GridHeaderCell, GridBody, GridRow, GridCell, GridListItem, GridDetailPanel, GridFooter, GridFooterRow, GridOverlay, GridLoadingOverlay, GridPagination, GridPinnedTopBand, GridPinnedBottomBand } from './styled';
+import { GridRoot, GridScroller, GridGrid, GridHeader, GridHeaderRow, GridHeaderCell, GridBody, GridRow, GridCell, GridCellContent, GridListItem, GridDetailPanel, GridFooter, GridFooterRow, GridOverlay, GridErrorOverlay, GridLoadingOverlay, GridPinnedTopBand, GridPinnedBottomBand } from './styled';
 import { resolveSlotProps, mergeSx, joinClassNames } from './slot-utils';
 import { resolveScrollLayout } from './scroll-layout';
 import { useKeyboardNav, type FocusedCell } from './use-keyboard-nav';
@@ -27,7 +27,8 @@ import { ColumnMenu } from './column-menu';
 import { GridAnnouncer } from './grid-announcer';
 import { computeColumnTotals, formatAggregation } from '../../utils/aggregation';
 import { renderExpandToggle } from '../../utils/special-columns';
-import { DEFAULT_SELECTION_COLUMN_ID, DEFAULT_EXPAND_COLUMN_ID, DEFAULT_ACTIONS_COLUMN_ID } from '../../types/column.types';
+import { cellAttrs, COLUMN_KIND, getAlign, getPinnedStyle, logicalTextAlign, MemoRow, textWrapSx } from './cell-helpers';
+import { GridFooterSection } from './grid-footer-section';
 import { setNestedValue, coerceEditValue } from '../../utils/table-helpers';
 import { columnSizeCssVar, columnSizeCssVarName } from '../../utils/column-helpers';
 import { LocaleTextProvider } from '../../locale/locale-context';
@@ -36,60 +37,6 @@ import { BulkActionsToolbar } from '../toolbar/bulk-actions-toolbar';
 
 export interface GridViewProps<T> extends DataTableProps<T> {
     engine: UseDataTableResult<T>;
-}
-
-function getAlign(column: Column<any, unknown>): 'left' | 'center' | 'right' {
-    return (column.columnDef as any).align ?? 'left';
-}
-
-// Map physical align to a LOGICAL text-align so wrapped text flips under RTL
-// (start/end resolve by direction). Identity under LTR (start=left, end=right).
-function logicalTextAlign(align: 'left' | 'center' | 'right'): 'start' | 'center' | 'end' {
-    return align === 'center' ? 'center' : align === 'right' ? 'end' : 'start';
-}
-
-// Cells/headers wrap (instead of ellipsis-truncating) when the column opts in.
-function textWrapSx(wrapText: boolean): CSSProperties {
-    return wrapText
-        ? { whiteSpace: 'normal', wordBreak: 'break-word' }
-        : { whiteSpace: 'nowrap', textOverflow: 'ellipsis' };
-}
-
-// Only what pinning NEEDS to work stays inline: sticky + the per-column offset. The
-// visuals (background, edge shadow) are CSS on the root keyed off the attributes below,
-// so a theme can restyle them (see GridRoot). Logical insets auto-flip under RTL.
-function getPinnedStyle(column: Column<any, unknown>): CSSProperties {
-    const pinned = column.getIsPinned();
-    if (!pinned) return {};
-    return {
-        position: 'sticky',
-        insetInlineStart: pinned === 'left' ? column.getStart('left') : undefined,
-        insetInlineEnd: pinned === 'right' ? column.getAfter('right') : undefined,
-        zIndex: 'var(--dt-z-pinned)' as unknown as number,
-    };
-}
-
-const COLUMN_KIND: Record<string, 'selection' | 'expand' | 'actions'> = {
-    [DEFAULT_SELECTION_COLUMN_ID]: 'selection',
-    [DEFAULT_EXPAND_COLUMN_ID]: 'expand',
-    [DEFAULT_ACTIONS_COLUMN_ID]: 'actions',
-};
-
-// Theme hooks on every header/body/summary cell: `data-pinned="left|right"`, and
-// `data-pinned-edge="start|end"` on the last left-pinned / first right-pinned column
-// (the one that draws the edge shadow), plus `data-col-kind` on the built-in columns.
-function cellAttrs(column: Column<any, unknown>): Record<string, string | undefined> {
-    const pinned = column.getIsPinned();
-    return {
-        'data-pinned': pinned || undefined,
-        'data-pinned-edge':
-            pinned === 'left' && column.getIsLastColumn('left')
-                ? 'start'
-                : pinned === 'right' && column.getIsFirstColumn('right')
-                    ? 'end'
-                    : undefined,
-        'data-col-kind': COLUMN_KIND[column.id],
-    };
 }
 
 // Stable empty band so list view (which has no pinned bands) doesn't allocate per render.
@@ -183,6 +130,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     const BulkToolbarSlot = slots?.bulkActionsToolbar ?? BulkActionsToolbar;
     const LoadingOverlaySlot = slots?.loadingOverlay; // default stays skeleton rows
     const NoRowsOverlaySlot = slots?.noRowsOverlay; // default stays the localized text
+    const ErrorOverlaySlot = slots?.errorOverlay; // default: localized message + Retry
     const rootSlotProps = resolveSlotProps(slotProps, 'root');
     const scrollerSlotProps = resolveSlotProps(slotProps, 'scroller');
     const gridSlotProps = resolveSlotProps(slotProps, 'grid');
@@ -198,6 +146,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     const bulkActionsToolbarSlotProps = resolveSlotProps(slotProps, 'bulkActionsToolbar');
     const loadingOverlaySlotProps = resolveSlotProps(slotProps, 'loadingOverlay');
     const noRowsOverlaySlotProps = resolveSlotProps(slotProps, 'noRowsOverlay');
+    const errorOverlaySlotProps = resolveSlotProps(slotProps, 'errorOverlay');
 
     const { table, refs, derived, state, actions } = engine;
     const locale = engine.localeText;
@@ -302,7 +251,8 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         if (selectOnRowClick && enableRowSelection && ((table as any).canSelectRow?.(row.id) ?? true)) {
             engine.api.selection.toggleRowSelection(row.id);
         }
-        onRowClick?.(e, row);
+        // Pivot rows are summaries, not the app's records: don't hand them to onRowClick.
+        if (!derived.pivotActive) onRowClick?.(e, row);
     };
 
     // Pinned edge shadow, `pinnedShadow="scroll"`: track whether content is scrolled under
@@ -648,6 +598,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                                     // so they're never dead actions.
                                     enableColumnFilter={enableColumnFilter && !slots?.columnFilterControl}
                                     enableColumnsPanel={(enableColumnVisibility || enableColumnPinning || enableColumnReordering) && !slots?.columnVisibilityControl}
+                                    enableRowGrouping={derived.rowGroupingActive}
                                     icon={slots?.columnMenuIcon}
                                 />
                             ) : null}
@@ -698,9 +649,12 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         const isOdd = displayIndex % 2 === 1;
         const isSelected = table.getIsRowSelected?.(row.id) ?? false;
         const pinned = row.getIsPinned?.();
+        // Row grouping: a group row has no record of its own (TanStack lends it its first child's
+        // data), so it shows only its label + subtotals and never acts like a data row.
+        const isGroupRow = !!row.getIsGrouped?.();
         // Tree mode uses the expander for sub-rows, not a detail panel (mutually exclusive).
         // Pinned rows live in a sticky band, so suppress their detail panel (deferred).
-        const isExpanded = !isTree && !!renderDetailPanel && (row.getIsExpanded?.() ?? false) && !pinned;
+        const isExpanded = !isTree && !isGroupRow && !derived.pivotActive && !!renderDetailPanel && (row.getIsExpanded?.() ?? false) && !pinned;
         const rowClassName = getRowClassName?.({ row, index: displayIndex });
         // Whole-row edit: this row is open, and its first editable cell takes initial focus.
         const isEditingRow = !!rowEditing && rowEditing.rowId === row.id;
@@ -721,7 +675,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                     aria-rowindex={ariaRowIndex}
                     aria-selected={isSelected || undefined}
                     className={joinClassNames(rowClassName, rowSlotProps.className)}
-                    onClick={rowClickable ? (e: any) => handleRowClick(e, row) : undefined}
+                    onClick={rowClickable ? (e: any) => live.current.handleRowClick(e, row) : undefined}
                     style={rowSlotProps.style}
                     sx={mergeSx({
                         '--dt-row-bg': isSelected ? 'var(--dt-row-bg-selected)' : striped && isOdd ? 'var(--dt-row-bg-stripe)' : 'var(--dt-pinned-bg)',
@@ -737,7 +691,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                         data-c={0}
                         aria-colindex={1}
                         tabIndex={kbd.isFocused(displayIndex + 1, 0) ? 0 : -1}
-                        onFocus={() => kbd.setFocused({ row: displayIndex + 1, col: 0 })}
+                        onFocus={() => live.current.setFocused({ row: displayIndex + 1, col: 0 })}
                         className={listItemSlotProps.className}
                         style={listItemSlotProps.style}
                         sx={listItemSlotProps.sx}
@@ -754,10 +708,11 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                 role="row"
                 aria-rowindex={ariaRowIndex}
                 aria-level={isTree ? row.depth + 1 : undefined}
-                aria-expanded={isTree && (row.getCanExpand?.() ?? false) ? row.getIsExpanded() : undefined}
+                aria-expanded={(isTree && (row.getCanExpand?.() ?? false)) || isGroupRow ? row.getIsExpanded() : undefined}
+                data-group-row={isGroupRow || undefined}
                 className={joinClassNames(rowClassName, rowSlotProps.className)}
                 aria-selected={isSelected || undefined}
-                onClick={rowClickable ? (e: any) => handleRowClick(e, row) : undefined}
+                onClick={rowClickable && !isGroupRow ? (e: any) => live.current.handleRowClick(e, row) : undefined}
                 style={rowSlotProps.style}
                 sx={mergeSx({
                     '--dt-row-bg': isSelected
@@ -776,13 +731,25 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                     const def = column.columnDef as any;
                     const wrapText = !!def.wrapText;
                     const value = cell.getValue();
+                    // What a cell shows under row grouping: a group row's own grouping column gets
+                    // the label, its other columns their subtotal (or nothing); a data row leaves the
+                    // grouped columns empty (the group row above already says the value).
+                    // (TanStack calls every non-grouped cell of a group row "aggregated", so the
+                    // built-in columns are checked first and only columns with an aggregation get one.)
+                    const groupKind: 'label' | 'subtotal' | 'own' | 'empty' | null = isGroupRow
+                        ? COLUMN_KIND[column.id] ? 'own'
+                            : cell.getIsGrouped() ? 'label'
+                                : cell.getIsAggregated() && (def.aggregation || def.aggregationFn || def.aggregatedCell) ? 'subtotal'
+                                    : 'empty'
+                        : cell.getIsPlaceholder() ? 'empty' : null;
                     const cellClassName = joinClassNames(
-                        typeof def.cellClassName === 'function'
+                        // `cellClassName` gets the row's data — a group row has none of its own.
+                        isGroupRow ? undefined : typeof def.cellClassName === 'function'
                             ? def.cellClassName({ value, row: row.original })
                             : def.cellClassName,
                         getCellClassName?.({ row, columnId: column.id, value }),
                     );
-                    const editable = isColEditable(column, row);
+                    const editable = !isGroupRow && groupKind !== 'empty' && isColEditable(column, row);
                     const cellEditing = !!editing && editing.rowId === row.id && editing.columnId === column.id;
                     const cellInRowEdit = isEditingRow && editable;
                     const cellOpen = cellEditing || cellInRowEdit;
@@ -802,8 +769,8 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                             data-c={colIndex}
                             tabIndex={kbd.isFocused(displayIndex + 1, colIndex) ? 0 : -1}
                             aria-colindex={colIndex + 1}
-                            onFocus={() => kbd.setFocused({ row: displayIndex + 1, col: colIndex })}
-                            onDoubleClick={editable ? (e: any) => { e.stopPropagation(); if (editMode === 'row') enterRowEdit(row); else setEditing({ rowId: row.id, columnId: column.id }); } : undefined}
+                            onFocus={() => live.current.setFocused({ row: displayIndex + 1, col: colIndex })}
+                            onDoubleClick={editable ? (e: any) => { e.stopPropagation(); if (editMode === 'row') live.current.enterRowEdit(row); else setEditing({ rowId: row.id, columnId: column.id }); } : undefined}
                             onClick={rowClickOff ? (e: any) => e.stopPropagation() : undefined}
                             className={joinClassNames(cellClassName, cellSlotProps.className)}
                             {...(cellSlotProps.sx ? { sx: cellSlotProps.sx } : {})}
@@ -826,26 +793,43 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                                     row={row}
                                     initialValue={value}
                                     align={align}
-                                    onCommit={(v) => commitEdit(row, column, v)}
-                                    onCancel={cellInRowEdit ? cancelRowEdit : () => setEditing(null)}
+                                    onCommit={(v) => live.current.commitEdit(row, column, v)}
+                                    onCancel={cellInRowEdit ? () => live.current.cancelRowEdit() : () => setEditing(null)}
                                     editMode={cellInRowEdit ? 'row' : 'cell'}
                                     value={cellInRowEdit ? rowEditing!.pendingValues[column.id] : undefined}
                                     onChange={cellInRowEdit ? (v) => setRowEditing((re) => (re ? { ...re, pendingValues: { ...re.pendingValues, [column.id]: v } } : re)) : undefined}
-                                    onEnter={cellInRowEdit ? commitRow : undefined}
+                                    onEnter={cellInRowEdit ? () => live.current.commitRow() : undefined}
                                     autoFocusEditor={cellInRowEdit ? column.id === firstEditableColId : true}
                                 />
                             ) : (
                                 <>
-                                {expandInFirstCell && column.id === firstDataColId ? (
+                                {expandInFirstCell && column.id === firstDataColId && !isGroupRow ? (
                                     // Fixed-width slot (empty when the row can't expand) so text stays
                                     // aligned; tree depth indents the arrow, not the text.
                                     <Box component="span" data-expand-toggle sx={{ display: 'inline-flex', justifyContent: 'center', flexShrink: 0, width: 24, marginInlineEnd: 0.5, marginInlineStart: isTree && row.depth ? `${row.depth * 16}px` : 0 }}>
                                         {renderExpandToggle(row, { expandIcon: slots?.expandIcon, collapseIcon: slots?.collapseIcon, expandLabel: locale.expandRow, collapseLabel: locale.collapseRow })}
                                     </Box>
                                 ) : null}
-                                <Box component="span" data-cell-content sx={{ minWidth: 0, width: '100%', overflow: 'hidden', ...textWrapSx(wrapText), textAlign: logicalTextAlign(align), ...(isTree && !expandInFirstCell && column.id === firstDataColId && row.depth ? { marginInlineStart: `${row.depth * 16}px` } : {}) }}>
-                                    {flexRender(column.columnDef.cell, cell.getContext())}
-                                </Box>
+                                <GridCellContent
+                                    data-cell-content
+                                    data-wrap={wrapText || undefined}
+                                    data-align={logicalTextAlign(align)}
+                                    style={isTree && !expandInFirstCell && column.id === firstDataColId && row.depth ? { marginInlineStart: `${row.depth * 16}px` } : undefined}
+                                >
+                                    {groupKind === 'label' ? (
+                                        <Box component="span" data-group-label sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, minWidth: 0, marginInlineStart: `${row.depth * 16}px`, fontWeight: 500 }}>
+                                            {renderExpandToggle(row, { expandIcon: slots?.expandIcon, collapseIcon: slots?.collapseIcon, expandLabel: locale.expandRow, collapseLabel: locale.collapseRow })}
+                                            <Box component="span" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{flexRender(column.columnDef.cell, cell.getContext())}</Box>
+                                            <Box component="span" data-group-count sx={{ color: 'text.secondary', fontWeight: 400, flexShrink: 0 }}>
+                                                {locale.groupRowCount(row.getLeafRows().filter((r) => !r.getIsGrouped()).length)}
+                                            </Box>
+                                        </Box>
+                                    ) : groupKind === 'subtotal' ? (
+                                        def.aggregatedCell ? flexRender(def.aggregatedCell, cell.getContext()) : formatAggregation(typeof def.aggregation === 'string' ? def.aggregation : 'custom', cell.getValue())
+                                    ) : groupKind === 'empty' ? null : (
+                                        flexRender(column.columnDef.cell, cell.getContext())
+                                    )}
+                                </GridCellContent>
                                 </>
                             )}
                         </CellSlot>
@@ -863,6 +847,44 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
             ) : null}
             </Fragment>
         );
+    };
+
+    // ── Row memoisation ────────────────────────────────────────────────────────────────
+    // Ticking one checkbox (or focusing / editing one cell) used to re-render EVERY visible
+    // row and cell. Each row now re-renders only when one of its inputs changes:
+    //  - `globalRowDeps`: everything renderRow reads that affects all rows (columns, layout,
+    //    slots, callbacks that run during render). Identity-based, so inline callbacks or
+    //    slotProps simply re-render every row, as before — never a stale row.
+    //  - per-row: the row object, its index, selection, pin, expansion, edit and focus state.
+    // Event handlers go through `live` (always the latest), so a skipped row never calls a
+    // stale `onRowClick` / `processRowUpdate`.
+    const live = useRef({ handleRowClick, commitEdit, cancelRowEdit, commitRow, enterRowEdit, setFocused: kbd.setFocused });
+    live.current = { handleRowClick, commitEdit, cancelRowEdit, commitRow, enterRowEdit, setFocused: kbd.setFocused };
+    const tableState = table.getState();
+    const globalRowDeps = [
+        table.getVisibleLeafColumns(), tableState.columnVisibility, tableState.columnOrder, tableState.columnPinning, tableState.grouping, derived.pivotActive,
+        columnSizing, fitToScreen, isGrouped, headerRowCount, ariaRowStart, listViewActive, isTree, expandInFirstCell,
+        firstDataColId, editMode, rowClickable, hover, striped, locale, slots, slotProps, getCellClassName,
+        getRowClassName, renderDetailPanel, renderListItem, props.getRowActions, props.isRowSelectable,
+        props.enableRowSelection, CellSlot, RowSlot, ListItemSlot, DetailPanelSlot,
+    ];
+    const renderMemoRow = (row: Row<T> | undefined, displayIndex: number) => {
+        if (!row) return null;
+        const focusedCol = kbd.focused.row === displayIndex + 1 ? kbd.focused.col : -1;
+        const deps = [
+            ...globalRowDeps,
+            row,
+            displayIndex,
+            table.getIsRowSelected?.(row.id) ?? false,
+            row.getIsPinned?.(),
+            row.getIsExpanded?.() ?? false,
+            editing?.rowId === row.id ? editing.columnId : null,
+            rowEditing?.rowId === row.id ? rowEditing.pendingValues : null,
+            focusedCol,
+            // A group row's checkbox reflects its child rows' selection.
+            row.getIsGrouped?.() ? tableState.selectionState : null,
+        ];
+        return <MemoRow key={row.id} render={() => renderRow(row, displayIndex)} deps={deps} />;
     };
 
     const renderBody = () => {
@@ -889,6 +911,24 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                 </GridRow>
             ));
         }
+        if (rows.length === 0 && derived.fetchError != null) {
+            // Loading failed and there is nothing to show: say so (instead of "No rows") and
+            // offer a retry. With rows already on screen the grid keeps them; the app is told
+            // through `onFetchError`.
+            const retry = () => engine.api.data.refresh();
+            return (
+                <GridErrorOverlay {...errorOverlaySlotProps.rest} role="row" className={errorOverlaySlotProps.className} style={errorOverlaySlotProps.style} sx={errorOverlaySlotProps.sx}>
+                    {ErrorOverlaySlot ? (
+                        <ErrorOverlaySlot error={derived.fetchError} onRetry={retry} />
+                    ) : (
+                        <>
+                            <span role="alert">{locale.loadError}</span>
+                            <Button size="small" variant="outlined" onClick={retry}>{locale.loadErrorRetry}</Button>
+                        </>
+                    )}
+                </GridErrorOverlay>
+            );
+        }
         if (rows.length === 0) {
             return (
                 <GridOverlay {...noRowsOverlaySlotProps.rest} role="row" className={noRowsOverlaySlotProps.className} style={noRowsOverlaySlotProps.style} sx={noRowsOverlaySlotProps.sx}>
@@ -903,18 +943,18 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
             return (
                 <>
                     {paddingTop > 0 ? <div style={{ height: paddingTop }} /> : null}
-                    {virtualRows.map((vr) => renderRow(rows[vr.index], topCount + vr.index))}
+                    {virtualRows.map((vr) => renderMemoRow(rows[vr.index], topCount + vr.index))}
                     {paddingBottom > 0 ? <div style={{ height: paddingBottom }} /> : null}
                 </>
             );
         }
         // Center rows start after the top band so their display index stays contiguous.
-        return rows.map((row, i) => renderRow(row, topCount + i));
+        return rows.map((row, i) => renderMemoRow(row, topCount + i));
     };
 
     // A pinned band (top or bottom) reuses renderRow with the band's display-index offset.
     const renderPinnedBand = (bandRows: Row<T>[], startDisplayIndex: number) =>
-        bandRows.map((row, i) => renderRow(row, startDisplayIndex + i));
+        bandRows.map((row, i) => renderMemoRow(row, startDisplayIndex + i));
 
     const renderAggregation = () => (
         <GridFooterRow role="row" data-summary-row="">
@@ -1048,66 +1088,19 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
             </ScrollerSlot>
 
             {enablePagination || footerFilter ? (
-                <FooterSlot
-                    {...footerSlotProps.rest}
-                    className={footerSlotProps.className}
-                    style={footerSlotProps.style}
-                    // With a footerFilter the footer is a flex row: filter on the left, pagination on the
-                    // right — but below `sm` it wraps, so the pager drops to its own line instead of
-                    // painting over the filter (the pager can't shrink below its controls).
-                    data-has-footer-filter={footerFilter ? '' : undefined}
-                    sx={mergeSx(
-                        footerFilter ? { display: 'flex', alignItems: 'center', flexWrap: { xs: 'wrap', sm: 'nowrap' } } : undefined,
-                        footerSlotProps.sx,
-                    )}
-                >
-                    {footerFilter ? (
-                        <Box sx={{ flex: '1 1 auto', minWidth: 0, display: 'flex', alignItems: 'center', gap: 1, paddingInline: 'var(--dt-cell-padding-x)' }}>
-                            {footerFilter}
-                        </Box>
-                    ) : null}
-                    {enablePagination ? (
-                    <GridPagination
-                        sx={
-                            footerFilter
-                                ? {
-                                      // xs: own full-width line under the filter. sm+: hug the content on the right.
-                                      flex: { xs: '1 1 100%', sm: '0 0 auto' },
-                                      width: { xs: '100%', sm: 'auto' },
-                                      minWidth: 0,
-                                      maxWidth: '100%',
-                                  }
-                                : undefined
-                        }
-                    >
-                    {(() => {
-                        const PaginationComponent = slots?.pagination ?? TablePagination;
-                        // Keep the current pageSize in the options so MUI's Select always has a
-                        // matching value (avoids its out-of-range console error when the active
-                        // pageSize isn't one of the configured choices). `[]` still hides the selector.
-                        const pageSizeOptions =
-                            rowsPerPageOptions.length > 0 && !rowsPerPageOptions.includes(state.pagination.pageSize)
-                                ? [...rowsPerPageOptions, state.pagination.pageSize].sort((a, b) => a - b)
-                                : rowsPerPageOptions;
-                        return (
-                            <PaginationComponent
-                                component="div"
-                                count={derived.tableTotalRow}
-                                page={state.pagination.pageIndex}
-                                rowsPerPage={state.pagination.pageSize}
-                                onPageChange={(_: unknown, page: number) => engine.api.pagination.goToPage(page)}
-                                onRowsPerPageChange={(e: any) => engine.api.pagination.setPageSize(Number(e.target.value))}
-                                rowsPerPageOptions={pageSizeOptions}
-                                labelRowsPerPage={locale.paginationRowsPerPage}
-                                labelDisplayedRows={({ from, to, count }: { from: number; to: number; count: number }) => locale.paginationDisplayedRows({ from, to, count })}
-                                // slotProps.pagination LAST (leaf control) — deliberate overrides win.
-                                {...(slotProps?.pagination ?? {})}
-                            />
-                        );
-                    })()}
-                    </GridPagination>
-                    ) : null}
-                </FooterSlot>
+                <GridFooterSection
+                    FooterSlot={FooterSlot}
+                    footerSlotProps={footerSlotProps}
+                    footerFilter={footerFilter}
+                    enablePagination={enablePagination}
+                    rowsPerPageOptions={rowsPerPageOptions}
+                    pagination={state.pagination}
+                    totalRows={derived.tableTotalRow}
+                    api={engine.api}
+                    locale={locale}
+                    slots={slots}
+                    slotProps={slotProps}
+                />
             ) : null}
         </RootSlot>
         </LocaleTextProvider>

@@ -28,6 +28,7 @@ import type { UseDataTableResult } from '../../core/use-data-table';
 import { ViewsFeatherIcon } from '../icons';
 import { ToolbarButton } from './toolbar-button';
 import { useLocaleText } from '../../locale/locale-context';
+import { listItemTextPrimaryProps } from '../../utils/mui-compat';
 
 export interface ViewsControlProps<T> {
     engine: UseDataTableResult<T>;
@@ -88,7 +89,7 @@ export function ViewsControl<T>({ engine, slots, variant = 'icon' }: ViewsContro
                     </MenuItem>,
                     ...views.map((v) => (
                         <MenuItem key={v.id} selected={v.id === activeId} onClick={() => { api.views.applyView(v.id); close(); }}>
-                            <ListItemText primary={v.name} primaryTypographyProps={{ noWrap: true }} sx={{ pr: 1 }} />
+                            <ListItemText primary={v.name} {...listItemTextPrimaryProps({ noWrap: true })} sx={{ pr: 1 }} />
                             {v.id === activeId ? <CheckOutlined fontSize="small" color="primary" /> : null}
                             <IconButton
                                 size="small"

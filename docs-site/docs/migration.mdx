@@ -25,6 +25,9 @@ npm uninstall @ackplus/react-tanstack-data-table
 
 ## 2. Prop renames
 
+The v1 names still work (each maps to its new name, and the new name wins when both are set), but
+they're deprecated: your editor shows them struck through. Rename them when you can.
+
 | v1 | v2 | Notes |
 | --- | --- | --- |
 | `tableSize="small"` | `density="compact"` | small→compact, medium→standard |
@@ -40,6 +43,7 @@ npm uninstall @ackplus/react-tanstack-data-table
 | `totalRow` | `rowCount` | server total |
 | `estimateRowHeight` | `estimatedRowHeight` | |
 | `emptyMessage` | `noRowsMessage` | |
+| `onColumnFiltersChange` | `onColumnFilterChange` | same signature |
 | `tableProps` | `slotProps.grid` | typed, no more `any` |
 | `tableContainerProps` | `slotProps.scroller` | typed |
 
@@ -66,7 +70,7 @@ through a dedicated **`apiRef`** prop instead.
 ```
 
 Once wired, `apiRef.current` gives you the same API as before (`apiRef.current?.selection.selectAll()`,
-`apiRef.current?.export.toCsv()`, etc.).
+`apiRef.current?.export.exportCSV()`, etc.).
 
 :::note[State persistence]
 v1's `stateKey` lived on the example app's `DataGrid` wrapper. **Since 1.5.0 `stateKey` is a first-class

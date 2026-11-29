@@ -35,6 +35,7 @@ import type {
     TableFilters,
     DataFetchMeta,
     DataRefreshContext,
+    PivotModel,
 } from './state.types';
 
 /**
@@ -170,6 +171,16 @@ export interface DataTableProps<T> {
     onDataStateChange?: (state: Partial<TableState>) => void;
     onFetchData?: (filters: Partial<TableFilters>, meta?: DataFetchMeta) => Promise<{ data: T[]; total: number }>;
     onFetchStateChange?: (filters: Partial<TableState>, options?: DataFetchMeta) => void;
+    /**
+     * `onFetchData` (or `onRefreshData`) rejected. The grid keeps the rows it already shows; with
+     * nothing to show it renders a load-error overlay with a Retry button (`slots.errorOverlay`).
+     */
+    onFetchError?: (error: unknown, meta?: DataFetchMeta) => void;
+    /**
+     * Called whenever the data is refreshed or reloaded — the toolbar Refresh button,
+     * `api.data.refresh()` / `reload()`. Use it to refetch data the grid doesn't load itself
+     * (e.g. a React Query `refetch`). Runs alongside `onFetchData` when both are set.
+     */
     onRefreshData?: (context: DataRefreshContext) => void | Promise<void>;
 
     // ── Export ────────────────────────────────────────────────────────────
@@ -316,6 +327,26 @@ export interface DataTableProps<T> {
      * drawn. `'none'` — never. Its colour is the `--dt-pinned-shadow` token.
      */
     pinnedShadow?: 'scroll' | 'always' | 'none';
+
+    // ── Row grouping ──────────────────────────────────────────────────────
+    /**
+     * Group rows by one or more columns into collapsible group rows, with per-group subtotals
+     * from each column's `aggregation`. Set the grouping with `initialState.grouping`, the
+     * column ⋮ menu ("Group by this column"), or `apiRef.current.grouping`. Client data only.
+     */
+    enableRowGrouping?: boolean;
+    /** The grouping changed (column ids, outermost first). */
+    onRowGroupingChange?: (grouping: string[]) => void;
+    /**
+     * Pivoting: show a summary table — one row per combination of `pivot.rows`, one column per
+     * value of `pivot.columns`, and `pivot.values` aggregated at each intersection. Set it with
+     * `initialState.pivot` or `apiRef.current.pivot.setPivotModel(…)`. Client data only. While
+     * pivoted, rows are summaries, so row actions, the detail panel, tree rows and row clicks
+     * are off.
+     */
+    enablePivoting?: boolean;
+    /** The pivot model changed (`null` = back to the normal table). */
+    onPivotModelChange?: (pivot: PivotModel | null) => void;
 
     // ── Row expansion ─────────────────────────────────────────────────────
     enableRowExpansion?: boolean;

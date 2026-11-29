@@ -42,7 +42,10 @@ export interface ColumnTotal {
 /** Compute every aggregated column's total over the filtered, pre-pagination rows. */
 export function computeColumnTotals(table: Table<any>): Record<string, ColumnTotal> {
     const model = (table as any).getPrePaginationRowModel?.() ?? table.getRowModel();
-    const rows = model.rows as any[];
+    // With row grouping the model's rows are GROUP rows; total the filtered rows (the flat list
+    // before grouping) instead.
+    const grouped = ((table.getState() as any).grouping?.length ?? 0) > 0;
+    const rows = (grouped ? table.getFilteredRowModel().rows : model.rows) as any[];
     const out: Record<string, ColumnTotal> = {};
     for (const col of table.getAllLeafColumns()) {
         const agg = (col.columnDef as any).aggregation;
@@ -54,6 +57,15 @@ export function computeColumnTotals(table: Table<any>): Record<string, ColumnTot
         }
     }
     return out;
+}
+
+/**
+ * The TanStack `aggregationFn` for a column's `aggregation` — group-row subtotals use the
+ * same math as the footer totals (empty / non-numeric values skipped).
+ */
+export function toGroupAggregationFn(agg: AggregationFn | ((rows: any[]) => any)) {
+    if (typeof agg === 'function') return (_columnId: string, leafRows: any[]) => agg(leafRows.map((r) => r.original));
+    return (columnId: string, leafRows: any[]) => computeAggregation(agg, leafRows.map((r) => r.getValue(columnId)));
 }
 
 /** True when any column declares an `aggregation`. */

@@ -17,12 +17,22 @@ npm install @ackplus/mui-tanstack-data-grid
 Peer dependencies (you most likely already have these):
 
 ```bash
-npm install @mui/material @mui/icons-material \
-  @emotion/react @emotion/styled \
-  @tanstack/react-table @tanstack/react-virtual
+npm install @mui/material @mui/icons-material @emotion/react @emotion/styled
 ```
 
-Works with **MUI v5, v6, v7, v8, and v9** (`@mui/material` + `@mui/icons-material`) and React 18 / 19.
+Works with **MUI 5, 6, 7 and 9** (`@mui/material` + `@mui/icons-material`; Material UI has no v8) and
+**React 18 / 19**. CI runs the test suite against each of them.
+
+:::warning[Don't install TanStack Table yourself]
+`@tanstack/react-table` and `@tanstack/react-virtual` come **with** the grid (it depends on TanStack Table
+**v8**). Installing `@tanstack/react-table` without a version now pulls **v9**, next to the grid's v8,
+and your column types lose the grid's options. Import `ColumnDef` (and other table types) from the grid
+instead:
+
+```ts
+import type { ColumnDef } from '@ackplus/mui-tanstack-data-grid';
+```
+:::
 
 ## Bundle size & module formats
 
@@ -56,7 +66,7 @@ Pass TanStack column definitions and your data, then opt into features with `ena
 
 ```tsx
 import { DataTable } from '@ackplus/mui-tanstack-data-grid';
-import type { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef } from '@ackplus/mui-tanstack-data-grid';
 
 interface User { id: number; name: string; email: string; role: string; }
 

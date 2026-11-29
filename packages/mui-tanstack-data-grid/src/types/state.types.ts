@@ -11,6 +11,16 @@ import type { ExportScope } from './export.types';
 import type { ColumnFilterState } from './filter.types';
 import type { SelectionState } from './selection.types';
 
+/** A pivot: rows per `rows` combination, columns per `columns` value combination, `values` aggregated. */
+export interface PivotModel {
+    /** Field / column ids that become the row dimensions (one row per combination). */
+    rows: string[];
+    /** Field / column ids whose values become columns (nested headers for several). */
+    columns: string[];
+    /** The measures aggregated at each intersection. */
+    values: Array<{ field: string; aggregation: 'sum' | 'avg' | 'min' | 'max' | 'count'; header?: string }>;
+}
+
 export interface PaginationModel {
     pageIndex: number;
     pageSize: number;
@@ -28,6 +38,10 @@ export interface TableState {
     columnPinning?: ColumnPinningState;
     /** Pinned rows by id — `{ top: [...], bottom: [...] }`. Client data mode only. */
     rowPinning?: RowPinningState;
+    /** Row grouping: the grouped column ids, outermost first (`enableRowGrouping`). */
+    grouping?: string[];
+    /** The pivot (`enablePivoting`); `null` / absent = the normal table. */
+    pivot?: PivotModel | null;
     selectionState?: SelectionState;
     /** TanStack ExpandedState — `true` means "expand all". */
     expanded?: boolean | Record<string, boolean>;

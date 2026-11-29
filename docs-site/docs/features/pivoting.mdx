@@ -3,40 +3,83 @@ title: Pivoting
 sidebar_label: Pivoting
 ---
 
+import LiveDemo from '@site/src/demo/LiveDemo';
+import { PivotDemo } from '@site/src/demo/demos';
+
 # Pivoting
 
-:::info[Coming soon]
-**Pivoting** — turn row values into columns and aggregate at the intersections (a spreadsheet-style pivot
-table) — is on the roadmap and **not yet available**. This page describes the planned direction.
-:::
+Turn a flat dataset into a summary table: one row per combination of the **row** fields, one column per
+value of the **column** fields, and a measure aggregated at every intersection.
 
-## What it will do
-
-Summarise a flat dataset across two dimensions, aggregating a measure at each cell:
+<LiveDemo>{() => <PivotDemo />}</LiveDemo>
 
 ```tsx
-// Planned API (subject to change)
 <DataTable
   columns={columns}
-  data={sales}
+  data={deals}
   enablePivoting
   initialState={{
     pivot: {
-      rows: ['region'],       // one row group per region
-      columns: ['quarter'],   // one column per quarter
-      values: [{ field: 'amount', aggregation: 'sum' }],
+      rows: ['region'],                                  // one row per region
+      columns: ['quarter'],                              // one column per quarter
+      values: [{ field: 'amount', aggregation: 'sum' }], // summed at each intersection
     },
   }}
 />
 ```
 
-## Available today
+## The pivot model
 
-| Need | Use today |
-| --- | --- |
-| Column **totals** | **[Aggregation](/features/aggregation)** footer summary row. |
-| Pre-computed pivots | Shape the pivot on your backend and render the result as a normal grid, or as **[tree data](/features/tree-data)** for a drill-down. |
-| Reusable summaries | Save a configured view with **[Saved views](/features/saved-views)**. |
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `rows` | `string[]` | Fields that become the row dimensions. Several make one row per combination. |
+| `columns` | `string[]` | Fields whose values become columns. Several nest the headers. |
+| `values` | `{ field, aggregation, header? }[]` | The measures: `aggregation` is `'sum' \| 'avg' \| 'min' \| 'max' \| 'count'`. With several measures, each column value gets one sub-column per measure. |
 
-For now, compute the pivot server-side (or with a small client transform) and feed the grid the resulting
-matrix — pivoting will automate that step against the same aggregation engine.
+Fields are read the way the matching column reads them (`accessorKey` with dot paths, `accessorFn`,
+`valueGetter`), so a computed column can be a dimension or a measure. Dimension columns keep the source
+column's header, `type` and formatter.
+
+Switch the pivot at runtime:
+
+```ts
+apiRef.current.pivot.setPivotModel({ rows: ['rep'], columns: ['region'], values: [{ field: 'amount', aggregation: 'avg' }] });
+apiRef.current.pivot.setPivotModel(null); // back to the normal table
+apiRef.current.pivot.getPivotModel();
+```
+
+`onPivotModelChange(model)` reports changes. The pivot is saved in [saved views](/features/saved-views)
+and [persistence](/resources/state#4-persist-across-reloads).
+
+## How it behaves
+
+- **The pivot table is a normal table**: sort by any column, filter, page, [export](/features/export) it,
+  add [footer totals](/features/aggregation) (exact for sum, count, min and max; averages get none,
+  because an average of averages would be wrong), or [group](/features/row-grouping) its rows.
+- **Rows are summaries, not your records.** While pivoted, row actions, the detail panel, tree rows and
+  `onRowClick` are off, so your code never receives a summary row by mistake. Selection works on the
+  summary rows.
+- **Empty values** become a `(blank)` column or row.
+
+:::note[Client data only]
+Pivoting is ignored for server data: the grid holds one page of rows, so the summary would only cover
+that page. Pivot on your backend and pass the result as `data`.
+:::
+
+## Building a pivot yourself
+
+The transform is exported, for a pivot you want to render or post-process outside the grid:
+
+```ts
+import { buildPivot } from '@ackplus/mui-tanstack-data-grid';
+
+const { data, columns } = buildPivot(deals, dealColumns, { rows: ['region'], columns: ['quarter'], values: [{ field: 'amount', aggregation: 'sum' }] });
+```
+
+## Props
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `enablePivoting` | `boolean` | Turn pivoting on (client data). |
+| `initialState.pivot` | `PivotModel \| null` | The starting pivot. |
+| `onPivotModelChange` | `(model: PivotModel \| null) => void` | The pivot changed. |

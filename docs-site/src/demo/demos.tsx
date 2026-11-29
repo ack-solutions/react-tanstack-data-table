@@ -5,7 +5,7 @@ import EditOutlined from '@mui/icons-material/EditOutlined';
 import DeleteOutline from '@mui/icons-material/DeleteOutline';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import type { ColumnDef } from '@tanstack/react-table';
-import { DataTable, createRowPinAction } from '@ackplus/mui-tanstack-data-grid';
+import { DataTable, GridColumnsPanel, GridFilterPanel, createRowPinAction, type DataTableApi } from '@ackplus/mui-tanstack-data-grid';
 
 import { columns, users, makeUsers } from './sample';
 
@@ -654,5 +654,116 @@ export function FullDemo() {
                 </Button>
             )}
         />
+    );
+}
+
+// ── Row grouping & pivoting ─────────────────────────────────────────────────────────
+interface Deal {
+    id: number;
+    region: string;
+    quarter: string;
+    rep: string;
+    amount: number;
+}
+const REGIONS = ['North', 'South', 'West'];
+const QUARTERS = ['Q1', 'Q2', 'Q3', 'Q4'];
+const REPS = ['Ada', 'Alan', 'Grace', 'Edsger', 'Barbara'];
+const deals: Deal[] = Array.from({ length: 48 }, (_, i) => ({
+    id: i + 1,
+    region: REGIONS[i % 3],
+    quarter: QUARTERS[Math.floor(i / 3) % 4],
+    rep: REPS[i % 5],
+    amount: 1000 + ((i * 7919) % 9000),
+}));
+const dealColumns: ColumnDef<Deal, any>[] = [
+    { accessorKey: 'region', header: 'Region', size: 140 },
+    { accessorKey: 'quarter', header: 'Quarter', size: 110 },
+    { accessorKey: 'rep', header: 'Rep', size: 140, aggregation: 'count' },
+    { accessorKey: 'amount', header: 'Amount', type: 'number', align: 'right', size: 130, aggregation: 'sum' },
+];
+
+export function RowGroupingDemo() {
+    // Group by region, then quarter. Subtotals come from each column's `aggregation`;
+    // regroup from any column's ⋮ menu ("Group by this column").
+    return (
+        <DataTable
+            columns={dealColumns}
+            data={deals}
+            enableRowGrouping
+            enableRowSelection
+            enableAggregation
+            enableSorting
+            enablePagination
+            initialState={{ grouping: ['region', 'quarter'], pagination: { pageIndex: 0, pageSize: 10 } }}
+        />
+    );
+}
+
+export function PivotDemo() {
+    const apiRef = useRef<any>(null);
+    const [on, setOn] = useState(true);
+    const toggle = () => {
+        const next = !on;
+        setOn(next);
+        apiRef.current?.pivot.setPivotModel(
+            next ? { rows: ['region'], columns: ['quarter'], values: [{ field: 'amount', aggregation: 'sum' }] } : null,
+        );
+    };
+    return (
+        <Stack spacing={1}>
+            <Box>
+                <Button size="small" variant="outlined" onClick={toggle}>{on ? 'Show the rows' : 'Pivot by quarter'}</Button>
+            </Box>
+            <DataTable
+                apiRef={apiRef}
+                columns={dealColumns}
+                data={deals}
+                enablePivoting
+                enableSorting
+                enableAggregation
+                enableExport
+                initialState={{ pivot: { rows: ['region'], columns: ['quarter'], values: [{ field: 'amount', aggregation: 'sum' }] } }}
+            />
+        </Stack>
+    );
+}
+
+/** Standalone Columns panel in a sidebar, driven by the grid's apiRef. */
+export function ColumnsPanelDemo() {
+    const apiRef = useRef<DataTableApi<(typeof users)[number]> | null>(null);
+    return (
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} alignItems="flex-start">
+            <GridColumnsPanel apiRef={apiRef} sx={{ width: { xs: '100%', md: 280 }, flexShrink: 0 }} />
+            <Box sx={{ flex: 1, minWidth: 0, width: '100%' }}>
+                <DataTable
+                    apiRef={apiRef}
+                    columns={columns}
+                    data={users}
+                    enableColumnVisibility
+                    enableColumnPinning
+                    enableColumnReordering
+                    enablePagination
+                    initialState={{ pagination: { pageIndex: 0, pageSize: 5 } }}
+                />
+            </Box>
+        </Stack>
+    );
+}
+
+/** Standalone Filter panel above the grid; the toolbar's Filter button edits the same rules. */
+export function FilterPanelDemo() {
+    const apiRef = useRef<DataTableApi<(typeof users)[number]> | null>(null);
+    return (
+        <Stack spacing={2}>
+            <GridFilterPanel apiRef={apiRef} />
+            <DataTable
+                apiRef={apiRef}
+                columns={columns}
+                data={users}
+                enableColumnFilter
+                enablePagination
+                initialState={{ pagination: { pageIndex: 0, pageSize: 5 } }}
+            />
+        </Stack>
     );
 }

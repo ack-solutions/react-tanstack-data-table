@@ -39,8 +39,8 @@ const sidebars: SidebarsConfig = {
         'features/server-side',
         'features/tree-data',
         'features/aggregation',
-        { type: 'doc', id: 'features/row-grouping', className: 'badge-soon' },
-        { type: 'doc', id: 'features/pivoting', className: 'badge-soon' },
+        { type: 'doc', id: 'features/row-grouping', className: 'badge-new' },
+        { type: 'doc', id: 'features/pivoting', className: 'badge-new' },
 
         // ── Components ──────────────────────────────────────────────────────
         section('COMPONENTS <span class="pill pill-new">New</span>'),
@@ -50,8 +50,8 @@ const sidebars: SidebarsConfig = {
         'components/quick-filter',
         'features/saved-views',
         'features/list-view',
-        { type: 'doc', id: 'components/columns-panel', className: 'badge-soon' },
-        { type: 'doc', id: 'components/filter-panel', className: 'badge-soon' },
+        { type: 'doc', id: 'components/columns-panel', className: 'badge-new' },
+        { type: 'doc', id: 'components/filter-panel', className: 'badge-new' },
 
         // ── Customization ───────────────────────────────────────────────────
         section('CUSTOMIZATION'),
@@ -69,6 +69,7 @@ const sidebars: SidebarsConfig = {
         'resources/state',
         'resources/performance',
         'api/props',
+        'api/column-options',
         'api/use-data-table',
 
         'changelog',

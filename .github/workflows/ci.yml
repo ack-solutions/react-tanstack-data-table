@@ -1,0 +1,86 @@
+name: CI
+
+# Runs on every push to main and every pull request. The release workflow runs the same
+# lint + tests again before publishing.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint, test, types
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/mui-tanstack-data-grid
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - name: Lint (strict type-check of src)
+        run: pnpm run lint
+      - name: Build + test
+        run: pnpm test
+      # The published .d.ts, checked the way an app does (skipLibCheck off), on the pinned
+      # TypeScript and on TypeScript 7.
+      - name: Consumer types (TypeScript 5.8)
+        run: pnpm run typecheck:consumer
+      - name: Consumer types (TypeScript 7)
+        run: npx -y -p typescript@7 tsc -p tests/types
+
+  compat:
+    name: MUI ${{ matrix.mui }} / React ${{ matrix.react }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mui: 5, react: 18 }
+          - { mui: 6, react: 18 }
+          - { mui: 7, react: 19 }
+          - { mui: 9, react: 19 }
+    defaults:
+      run:
+        working-directory: packages/mui-tanstack-data-grid
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - run: pnpm run build
+      - name: Test suite against MUI ${{ matrix.mui }} + React ${{ matrix.react }}
+        run: node scripts/compat-test.mjs ${{ matrix.mui }} ${{ matrix.react }}
+
+  docs:
+    name: Docs + demo build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "./packages/mui-tanstack-data-grid" run build
+      - run: pnpm --filter example build
+      - run: npm --prefix docs-site ci
+      - run: npm --prefix docs-site run build

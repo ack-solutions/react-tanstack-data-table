@@ -46,9 +46,12 @@ export const GridRoot = styled('div', { name: 'MuiTanstackDataGrid', slot: 'Root
         border: '1px solid var(--dt-border-color)',
         borderRadius: 'var(--dt-radius)',
         overflow: 'hidden',
-        [DT_VARS.headerBg]: p.grey[50],
-        [DT_VARS.rowBgStripe]: 'rgba(0,0,0,0.02)',
-        [DT_VARS.pinnedShadow]: 'rgba(0,0,0,0.18)',
+        // Light defaults, then the dark-scheme overrides (spread so they win in dark mode).
+        ...{
+            [DT_VARS.headerBg]: p.grey[50],
+            [DT_VARS.rowBgStripe]: 'rgba(0,0,0,0.02)',
+            [DT_VARS.pinnedShadow]: 'rgba(0,0,0,0.18)',
+        },
         ...(typeof theme.applyStyles === 'function'
             ? theme.applyStyles('dark', darkTokens)
             : p.mode === 'dark'
@@ -189,6 +192,21 @@ export const GridCell = styled('div', { name: 'MuiTanstackDataGrid', slot: 'Cell
     '&:focus-visible': { outline: '2px solid var(--dt-resize-handle)', outlineOffset: '-2px', zIndex: 1 },
 })) as unknown as DivSlot;
 
+// Wrapper around each body cell's rendered value. Static styles + data-attribute variants
+// (instead of a per-cell `sx` object, which re-ran MUI's style system for every cell on
+// every render). `data-wrap` = the column's `wrapText`; `data-align` = start | center | end.
+export const GridCellContent = styled('span', { name: 'MuiTanstackDataGrid', slot: 'CellContent' })({
+    minWidth: 0,
+    width: '100%',
+    overflow: 'hidden',
+    whiteSpace: 'nowrap',
+    textOverflow: 'ellipsis',
+    textAlign: 'start',
+    '&[data-wrap]': { whiteSpace: 'normal', wordBreak: 'break-word', textOverflow: 'clip' },
+    '&[data-align="center"]': { textAlign: 'center' },
+    '&[data-align="end"]': { textAlign: 'end' },
+}) as unknown as ForwardRefExoticComponent<HTMLAttributes<HTMLSpanElement> & RefAttributes<HTMLSpanElement>>;
+
 // List view: one full-width cell per row hosting `renderListItem`. Body typography +
 // density padding like a normal cell, but spans the whole row (no columns).
 export const GridListItem = styled('div', { name: 'MuiTanstackDataGrid', slot: 'ListItem' })(({ theme }) => ({
@@ -298,6 +316,13 @@ const overlayBase = {
 // the declared styleOverrides key (the old class was never in the typed union).
 export const GridOverlay = styled('div', { name: 'MuiTanstackDataGrid', slot: 'NoRowsOverlay' })(overlayBase) as unknown as DivSlot;
 
+/** Load-error overlay: message + Retry, stacked (`slots.errorOverlay` replaces its content). */
+export const GridErrorOverlay = styled('div', { name: 'MuiTanstackDataGrid', slot: 'ErrorOverlay' })(({ theme }) => ({
+    ...overlayBase,
+    flexDirection: 'column',
+    gap: theme.spacing(1),
+})) as unknown as DivSlot;
+
 /** Wrapper for a custom `slots.loadingOverlay` (the default loading UI is skeleton rows). */
 export const GridLoadingOverlay = styled('div', { name: 'MuiTanstackDataGrid', slot: 'LoadingOverlay' })(overlayBase) as unknown as DivSlot;
 
@@ -308,3 +333,20 @@ export const GridGrid = styled('div', { name: 'MuiTanstackDataGrid', slot: 'Grid
 export const GridPagination = styled('div', { name: 'MuiTanstackDataGrid', slot: 'Pagination' })({
     width: '100%',
 }) as unknown as DivSlot;
+
+/** Root of the standalone `<GridColumnsPanel>`. */
+export const GridColumnsPanelRoot = styled('div', { name: 'MuiTanstackDataGrid', slot: 'ColumnsPanel' })(({ theme }) => ({
+    backgroundColor: ((theme as any).vars ?? theme).palette.background.paper,
+    border: `1px solid ${((theme as any).vars ?? theme).palette.divider}`,
+    borderRadius: theme.shape.borderRadius,
+    minWidth: 280,
+})) as unknown as DivSlot;
+
+/** Root of the standalone `<GridFilterPanel>`. */
+export const GridFilterPanelRoot = styled('div', { name: 'MuiTanstackDataGrid', slot: 'FilterPanel' })(({ theme }) => ({
+    backgroundColor: ((theme as any).vars ?? theme).palette.background.paper,
+    border: `1px solid ${((theme as any).vars ?? theme).palette.divider}`,
+    borderRadius: theme.shape.borderRadius,
+    padding: theme.spacing(2),
+    overflowX: 'auto',
+})) as unknown as DivSlot;

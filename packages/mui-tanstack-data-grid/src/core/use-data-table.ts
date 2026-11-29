@@ -12,34 +12,27 @@
 import {
     getCoreRowModel,
     getExpandedRowModel,
+    getGroupedRowModel,
     getFacetedRowModel,
     getFacetedUniqueValues,
     getPaginationRowModel,
     getSortedRowModel,
     useReactTable,
-    type ColumnOrderState,
-    type ColumnPinningState,
     type RowPinningState,
     type PaginationState,
-    type SortingState,
-    type Updater,
     type Row,
-    type Table,
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useTheme } from '@mui/material/styles';
 import { useMemo, useReducer, useState, useRef, useCallback, useEffect, type RefObject } from 'react';
 
 import type { DataTableProps } from '../types/data-table.types';
-import type { DataTableApi, DataRefreshApiInput, DataRefreshApiOptions, DataTableExportApiOptions, ResetLayoutAction } from '../types/api.types';
-import { DEFAULT_RESET_ACTIONS } from '../types/api.types';
-import type { SavedView, ViewBody, SavedViewsFile } from '../types/views.types';
+import type { DataTableApi } from '../types/api.types';
+import type { SavedView, SavedViewsFile } from '../types/views.types';
 import type { TableState, TableFilters, DataFetchMeta, DataRefreshOptions } from '../types/state.types';
-import type { FetchPage } from '../utils/export/fetch';
 import type { ColumnFilterState } from '../types/filter.types';
-import type { SelectionState } from '../types/selection.types';
 import type { DataTableDensity } from '../theme/tokens';
-import type { ExportPhase, ExportProgressPayload, ExportStateChange } from '../types/export.types';
+import type { ExportPhase, ExportProgressPayload } from '../types/export.types';
 
 import { ColumnFilterFeature, getCombinedFilteredRowModel, SelectionFeature } from '../features';
 import { DEFAULT_SELECTION_COLUMN_ID, DEFAULT_EXPAND_COLUMN_ID, DEFAULT_ACTIONS_COLUMN_ID } from '../types/column.types';
@@ -50,134 +43,35 @@ import {
     createSelectionColumn,
     createActionsColumn,
     normalizeUserColumn,
-    computeColumnTotals,
-    rowsToDelimitedText,
-    writeToClipboard,
     generateRowId,
     sanitizeRowPinning,
     createRowEditAction,
     withIdsDeep,
     useDebouncedFetch,
-    runExport,
     createLogger,
     resolveStorage,
     readPersistedState,
-    writePersistedState,
     readPersistedViews,
-    writePersistedViews,
     buildViewSnapshot,
     stableStringify,
-    DEFAULT_PERSIST_KEYS,
 } from '../utils';
-
-const DEFAULT_INITIAL_STATE = {
-    sorting: [] as SortingState,
-    pagination: { pageIndex: 0, pageSize: 10 },
-    selectionState: { ids: [], type: 'include' } as SelectionState,
-    globalFilter: '',
-    expanded: {} as Record<string, boolean>,
-    columnOrder: [] as ColumnOrderState,
-    columnPinning: { left: [], right: [] } as ColumnPinningState,
-    rowPinning: { top: [], bottom: [] } as RowPinningState,
-    columnVisibility: {} as Record<string, boolean>,
-    columnSizing: {} as Record<string, number>,
-    columnFilter: {
-        filters: [],
-        logic: 'AND',
-        pendingFilters: [],
-        pendingLogic: 'AND',
-    } as ColumnFilterState,
-};
+import { DEFAULT_INITIAL_STATE, uiReducer, type EngineUIState } from './engine-state';
+import { useEvent, useLatestRef } from './hook-utils';
+import { useExportRunner } from './use-export-runner';
+import { buildPivot, isPivotActive, PIVOT_ROW_ID } from '../utils/pivot';
+import { usePersistenceWriter } from './use-persistence-writer';
+import type { EngineApiContext } from './api/context';
+import { installDataApi } from './api/data-api';
+import { installLayoutApi } from './api/layout-api';
+import { installQueryApi } from './api/query-api';
+import { installColumnsApi } from './api/columns-api';
+import { installSelectionApi } from './api/selection-api';
+import { installExportApi } from './api/export-api';
+import { installGroupingApi } from './api/grouping-api';
 
 // Stable empty array so derived.topRows/bottomRows keep a constant identity when
 // row pinning is off (avoids needless re-renders downstream).
 const EMPTY_ROWS: Row<any>[] = [];
-
-interface EngineUIState {
-    sorting: SortingState;
-    pagination: { pageIndex: number; pageSize: number };
-    globalFilter: string;
-    selectionState: SelectionState;
-    columnFilter: ColumnFilterState;
-    expanded: boolean | Record<string, boolean>;
-    density: DataTableDensity;
-    columnOrder: ColumnOrderState;
-    columnPinning: ColumnPinningState;
-    rowPinning: RowPinningState;
-    columnVisibility: Record<string, boolean>;
-    columnSizing: Record<string, number>;
-}
-
-type EngineAction =
-    | { type: 'SET_SORTING_RESET_PAGE'; payload: SortingState }
-    | { type: 'SET_PAGINATION'; payload: { pageIndex: number; pageSize: number } }
-    | { type: 'SET_GLOBAL_FILTER_RESET_PAGE'; payload: string }
-    | { type: 'SET_SELECTION'; payload: SelectionState }
-    | { type: 'SET_COLUMN_FILTER'; payload: ColumnFilterState }
-    | { type: 'SET_COLUMN_FILTER_RESET_PAGE'; payload: ColumnFilterState }
-    | { type: 'SET_EXPANDED'; payload: Record<string, boolean> }
-    | { type: 'SET_DENSITY'; payload: DataTableDensity }
-    | { type: 'SET_COLUMN_ORDER'; payload: ColumnOrderState }
-    | { type: 'SET_COLUMN_PINNING'; payload: ColumnPinningState }
-    | { type: 'SET_ROW_PINNING'; payload: RowPinningState }
-    | { type: 'SET_COLUMN_VISIBILITY'; payload: Record<string, boolean> }
-    | { type: 'SET_COLUMN_SIZING'; payload: Record<string, number> }
-    | { type: 'RESET_ALL'; payload: Partial<EngineUIState> }
-    | { type: 'RESTORE_LAYOUT'; payload: Partial<EngineUIState> };
-
-function uiReducer(state: EngineUIState, action: EngineAction): EngineUIState {
-    switch (action.type) {
-        case 'SET_SORTING_RESET_PAGE':
-            return { ...state, sorting: action.payload, pagination: { pageIndex: 0, pageSize: state.pagination.pageSize } };
-        case 'SET_PAGINATION':
-            return { ...state, pagination: action.payload };
-        case 'SET_GLOBAL_FILTER_RESET_PAGE':
-            return { ...state, globalFilter: action.payload, pagination: { pageIndex: 0, pageSize: state.pagination.pageSize } };
-        case 'SET_SELECTION':
-            return { ...state, selectionState: action.payload };
-        case 'SET_COLUMN_FILTER':
-            return { ...state, columnFilter: action.payload };
-        case 'SET_COLUMN_FILTER_RESET_PAGE':
-            return { ...state, columnFilter: action.payload, pagination: { pageIndex: 0, pageSize: state.pagination.pageSize } };
-        case 'SET_EXPANDED':
-            return { ...state, expanded: action.payload };
-        case 'SET_DENSITY':
-            return { ...state, density: action.payload };
-        case 'SET_COLUMN_ORDER':
-            return { ...state, columnOrder: action.payload };
-        case 'SET_COLUMN_PINNING':
-            return { ...state, columnPinning: action.payload };
-        case 'SET_ROW_PINNING':
-            return { ...state, rowPinning: action.payload };
-        case 'SET_COLUMN_VISIBILITY':
-            return { ...state, columnVisibility: action.payload };
-        case 'SET_COLUMN_SIZING':
-            return { ...state, columnSizing: action.payload };
-        case 'RESTORE_LAYOUT':
-        case 'RESET_ALL':
-            return { ...state, ...action.payload };
-        default:
-            return state;
-    }
-}
-
-function useLatestRef<T>(value: T) {
-    const ref = useRef(value);
-    useEffect(() => {
-        ref.current = value;
-    }, [value]);
-    return ref;
-}
-
-function useEvent<T extends (...args: any[]) => any>(fn: T): T {
-    const fnRef = useLatestRef(fn);
-    return useCallback(((...args: any[]) => fnRef.current(...args)) as T, [fnRef]) as T;
-}
-
-/** Curated filter payload for server export — matches v1's shape (not the full table state). */
-function curateExportFilters(s: any): Partial<TableFilters> {
-    return { globalFilter: s.globalFilter, columnFilter: s.columnFilter, sorting: s.sorting, pagination: s.pagination };
-}
 
 export interface UseDataTableResult<T = any> {
     table: ReturnType<typeof useReactTable<T>>;
@@ -195,6 +89,8 @@ export interface UseDataTableResult<T = any> {
         tableData: T[];
         tableTotalRow: number;
         tableLoading: boolean;
+        /** The last `onFetchData` failure, or `null` (cleared by the next successful load). */
+        fetchError: unknown;
         rows: ReturnType<ReturnType<typeof useReactTable<T>>['getRowModel']>['rows'];
         /** Pinned-row bands (empty unless row pinning is active in client mode). */
         topRows: ReturnType<ReturnType<typeof useReactTable<T>>['getRowModel']>['rows'];
@@ -203,6 +99,10 @@ export interface UseDataTableResult<T = any> {
         fitToScreen: boolean;
         density: DataTableDensity;
         isTree: boolean;
+        /** Pivoting is on (enabled, client data, and a pivot model is set). */
+        pivotActive: boolean;
+        /** Row grouping is on (enabled + client data). */
+        rowGroupingActive: boolean;
         isExporting: boolean;
         exportPhase: ExportPhase | null;
         exportProgress: ExportProgressPayload;
@@ -232,7 +132,7 @@ export interface UseDataTableResult<T = any> {
         triggerRefresh: (options?: boolean | DataRefreshOptions, fallbackReason?: string) => Promise<void>;
         setDensity: (density: DataTableDensity) => void;
         handleCancelExport: () => void;
-        renderRowModel: { rowVirtualizer: ReturnType<typeof useVirtualizer> };
+        renderRowModel: { rowVirtualizer: ReturnType<typeof useVirtualizer<HTMLDivElement, Element>> };
     };
     api: DataTableApi<T>;
 }
@@ -374,6 +274,11 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
     // getRow(id, true) searches only the loaded page and throws for off-page pinned
     // ids. Hard-gate so server-mode grids simply ignore it.
     const rowPinningActive = enableRowPinning && !isServerPagination;
+    // Row grouping is client-data only: a server page holds one page of rows, so groups (and
+    // their subtotals) would be page-local and wrong.
+    const rowGroupingActive = !!props.enableRowGrouping && !isServerMode && !isServerPagination;
+    // Expanded state + model: the expander / detail panel / tree, and group rows.
+    const expansionModelEnabled = expandEnabled || rowGroupingActive;
 
     // Persistence: read the saved snapshot once on mount (storage is synchronous),
     // then seed the engine from it on top of the caller's `initialState`.
@@ -436,6 +341,8 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             columnOrder: initialStateConfig.columnOrder ?? DEFAULT_INITIAL_STATE.columnOrder,
             columnPinning: initialColumnPinning,
             rowPinning: initialRowPinning,
+            grouping: initialStateConfig.grouping ?? DEFAULT_INITIAL_STATE.grouping,
+            pivot: initialStateConfig.pivot ?? null,
             columnVisibility: initialStateConfig.columnVisibility ?? DEFAULT_INITIAL_STATE.columnVisibility,
             columnSizing: initialStateConfig.columnSizing ?? DEFAULT_INITIAL_STATE.columnSizing,
         }),
@@ -446,11 +353,9 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
 
     const [serverData, setServerData] = useState<T[] | null>(null);
     const [serverTotal, setServerTotal] = useState<number>(0);
+    // Last load failure (cleared by the next successful load). Drives the error overlay.
+    const [fetchError, setFetchError] = useState<unknown>(null);
 
-    const [exportPhase, setExportPhase] = useState<ExportPhase | null>(null);
-    const [exportProgress, setExportProgress] = useState<ExportProgressPayload>({});
-    const [exportController, setExportController] = useState<AbortController | null>(null);
-    const [queuedExportCount, setQueuedExportCount] = useState(0);
 
     // Ephemeral cross-component panel-open signals (see UseDataTableResult.signals). NOT in
     // the reducer so they never leak into saved views / persistence. A monotonic nonce lets
@@ -461,8 +366,6 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
 
     const tableContainerRef = useRef<HTMLDivElement>(null);
     const apiRef = useRef<DataTableApi<T> | null>(null);
-    const exportControllerRef = useRef<AbortController | null>(null);
-    const exportQueueRef = useRef<Promise<void>>(Promise.resolve());
     const lastSentRef = useRef<string>('');
 
     const uiRef = useLatestRef(ui);
@@ -472,6 +375,8 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
 
     const onFetchDataRef = useLatestRef(onFetchData);
     const onFetchStateChangeRef = useLatestRef(onFetchStateChange);
+    const onFetchErrorRef = useLatestRef(props.onFetchError);
+    const onRefreshDataRef = useLatestRef(props.onRefreshData);
     const onDataStateChangeRef = useLatestRef(onDataStateChange);
     const onSortingChangeRef = useLatestRef(onSortingChange);
     const onPaginationChangeRef = useLatestRef(onPaginationChange);
@@ -480,6 +385,8 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
     const onColumnOrderChangeRef = useLatestRef(onColumnOrderChange);
     const onColumnPinningChangeRef = useLatestRef(onColumnPinningChange);
     const onRowPinningChangeRef = useLatestRef(onRowPinningChange);
+    const onRowGroupingChangeRef = useLatestRef(props.onRowGroupingChange);
+    const onPivotModelChangeRef = useLatestRef(props.onPivotModelChange);
     const rowPinningActiveRef = useLatestRef(rowPinningActive);
     const onViewsChangeRef = useLatestRef(onViewsChange);
     const onActiveViewChangeRef = useLatestRef(onActiveViewChange);
@@ -502,7 +409,29 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
     const fetchHandler = useEvent((filters: any, opts: any) => onFetchDataRef.current?.(filters, opts));
     const { debouncedFetch, isLoading: fetchLoading } = useDebouncedFetch<T>(fetchHandler);
 
-    const tableData = useMemo(() => (serverData !== null ? serverData : data), [serverData, data]);
+    // Client data: `api.data.*` writes (and inline-edit saves) keep a local copy in `serverData`.
+    // A NEW `data` prop must replace that copy — it used to be ignored forever after the first
+    // edit, so a refetched list never showed. Compared row by row, not by array identity, so an
+    // app that rebuilds the array each render (`data={rows.filter(…)}`) keeps its local edits.
+    const lastDataRef = useRef(data);
+    useEffect(() => {
+        const prev = lastDataRef.current;
+        lastDataRef.current = data;
+        if (onFetchData || prev === data) return;
+        const changed = prev.length !== data.length || data.some((row, i) => row !== prev[i]);
+        if (changed) setServerData(null);
+    }, [data, onFetchData]);
+
+    const sourceData = useMemo(() => (serverData !== null ? serverData : data), [serverData, data]);
+    // Pivoting (client data): the grid shows a summary table built from the rows. Its rows are
+    // summaries, not the app's records, so per-record features (row actions, detail panel, tree
+    // sub-rows, row clicks) are off while pivoted.
+    const pivotActive = !!props.enablePivoting && !isServerMode && !isServerPagination && isPivotActive(ui.pivot);
+    const pivotResult = useMemo(
+        () => (pivotActive ? buildPivot<T>(sourceData, columns, ui.pivot!) : null),
+        [pivotActive, sourceData, columns, ui.pivot],
+    );
+    const tableData = (pivotResult ? pivotResult.data : sourceData) as T[];
     const tableTotalRow = useMemo(
         () => (serverData !== null ? serverTotal : rowCount || data.length),
         [serverData, serverTotal, rowCount, data],
@@ -516,7 +445,9 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         // TanStack passes the parent row for sub-rows; namespace the positional
         // fallback under it so tree children don't collide on `row-<index>`.
         (row: T, index: number, parent?: { id: string }) =>
-            getRowIdProp ? getRowIdProp(row, index) : generateRowId(row, index, idKey, parent?.id),
+            (row as any)?.[PIVOT_ROW_ID] !== undefined
+                ? (row as any)[PIVOT_ROW_ID]
+                : getRowIdProp ? getRowIdProp(row, index) : generateRowId(row, index, idKey, parent?.id),
         [getRowIdProp, idKey],
     );
 
@@ -535,9 +466,9 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
 
     const enhancedColumns = useMemo(() => {
         // Normalize user columns first (valueGetter → accessorFn, default type/format cells).
-        let cols = columns.map((c) => normalizeUserColumn<T>(c));
+        let cols = (pivotResult ? pivotResult.columns : columns).map((c) => normalizeUserColumn<T>(c));
         // `expandPlacement="first-cell"` draws the arrow inside the first data cell instead.
-        if (expandEnabled && props.expandPlacement !== 'first-cell') {
+        if (expandEnabled && !pivotActive && props.expandPlacement !== 'first-cell') {
             cols = [
                 createExpandingColumn<T>({
                     ...(slotProps?.expandColumn && typeof slotProps.expandColumn === 'object' ? slotProps.expandColumn : {}),
@@ -559,11 +490,14 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
                         ? slotProps.selectionColumn
                         : {}),
                     multiSelect: enableMultiRowSelection,
+                    selectRowLabel: localeText.selectRow,
+                    selectAllLabel: localeText.selectAllRows,
+                    selectGroupLabel: localeText.selectGroup,
                 }),
                 ...cols,
             ];
         }
-        if (actionsColumnEnabled) {
+        if (actionsColumnEnabled && !pivotActive) {
             cols = [
                 ...cols,
                 createActionsColumn<T>({
@@ -582,7 +516,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         // Depend on the two strings the columns actually consume — not the whole
         // localeText object, which is a fresh reference each render for inline
         // partial overrides and would otherwise rebuild every column.
-    }, [columns, expandEnabled, props.expandPlacement, enableRowSelection, enableMultiRowSelection, selectOnRowClick, hasRowActions, actionsColumnEnabled, editRowMode, rowActionsDisplay, slotProps?.expandColumn, slotProps?.selectionColumn, slotProps?.actionsColumn, slots?.expandIcon, slots?.collapseIcon, slots?.moreActionsIcon, localeText.expandRow, localeText.collapseRow, localeText.editRow, localeText.editSave, localeText.editCancel]);
+    }, [columns, pivotResult, pivotActive, expandEnabled, props.expandPlacement, enableRowSelection, enableMultiRowSelection, selectOnRowClick, hasRowActions, actionsColumnEnabled, editRowMode, rowActionsDisplay, slotProps?.expandColumn, slotProps?.selectionColumn, slotProps?.actionsColumn, slots?.expandIcon, slots?.collapseIcon, slots?.moreActionsIcon, localeText.expandRow, localeText.collapseRow, localeText.selectRow, localeText.selectAllRows, localeText.selectGroup, localeText.editRow, localeText.editSave, localeText.editCancel]);
 
     const fetchData = useEvent(
         async (overrides: Partial<TableState> = {}, options?: { delay?: number; meta?: DataFetchMeta }) => {
@@ -598,14 +532,40 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             const handler = onFetchDataRef.current;
             if (!handler) return;
             const delay = options?.delay ?? 0;
-            const result = await debouncedFetch(filters, { debounceDelay: delay, meta: options?.meta });
+            let result: Awaited<ReturnType<typeof debouncedFetch>>;
+            try {
+                result = await debouncedFetch(filters, { debounceDelay: delay, meta: options?.meta });
+            } catch (error) {
+                // Every caller fires this without awaiting it, so a rejection used to escape as an
+                // unhandled promise rejection with no feedback. Keep the rows already shown, record
+                // the error for the overlay, and tell the app.
+                setFetchError(error ?? new Error('Failed to load data'));
+                onFetchErrorRef.current?.(error, options?.meta);
+                log.warn('onFetchData rejected', error);
+                return null;
+            }
             if (result && Array.isArray(result.data) && result.total !== undefined) {
                 setServerData(result.data);
                 setServerTotal(result.total);
+                setFetchError(null);
             }
             return result;
         },
     );
+
+    // Under row grouping, the grouped columns come first, after the built-in left columns
+    // (checkbox, expander). TanStack's own 'reorder' mode would put them before the checkbox.
+    const groupingColumnOrder = useMemo(() => {
+        if (!rowGroupingActive || !ui.grouping.length) return null;
+        const leading: string[] = [];
+        for (const c of enhancedColumns as any[]) {
+            if (c.id === DEFAULT_SELECTION_COLUMN_ID || c.id === DEFAULT_EXPAND_COLUMN_ID) leading.push(c.id);
+            else break;
+        }
+        const placed = new Set([...leading, ...ui.grouping]);
+        const rest = (enableColumnReordering ? ui.columnOrder : []).filter((id) => !placed.has(id));
+        return [...leading, ...ui.grouping, ...rest];
+    }, [rowGroupingActive, ui.grouping, ui.columnOrder, enableColumnReordering, enhancedColumns]);
 
     const table = useReactTable<T>({
         _features: [ColumnFilterFeature, SelectionFeature],
@@ -616,8 +576,10 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             ...(enableSorting ? { sorting: ui.sorting } : {}),
             ...(enablePagination ? { pagination: ui.pagination } : {}),
             ...(enableGlobalFilter ? { globalFilter: ui.globalFilter } : {}),
-            ...(expandEnabled ? { expanded: ui.expanded } : {}),
-            ...(enableColumnReordering ? { columnOrder: ui.columnOrder } : {}),
+            // TanStack's expanded state is `true | Record<id, boolean>`; a stored `false` means none.
+            ...(expansionModelEnabled ? { expanded: ui.expanded === false ? {} : ui.expanded } : {}),
+            ...(rowGroupingActive ? { grouping: ui.grouping } : {}),
+            ...(groupingColumnOrder ? { columnOrder: groupingColumnOrder } : enableColumnReordering ? { columnOrder: ui.columnOrder } : {}),
             ...(enableColumnPinning ? { columnPinning: ui.columnPinning } : {}),
             ...(rowPinningActive ? { rowPinning: sanitizedRowPinning } : {}),
             ...(enableColumnVisibility ? { columnVisibility: ui.columnVisibility } : {}),
@@ -688,7 +650,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
               }
             : {}),
 
-        ...(expandEnabled
+        ...(expansionModelEnabled
             ? {
                   onExpandedChange: (u: any) => {
                       const prev = uiRef.current.expanded;
@@ -697,7 +659,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
                   },
               }
             : {}),
-        ...(hasTree ? { getSubRows: getSubRows as any } : {}),
+        ...(hasTree && !pivotActive ? { getSubRows: getSubRows as any } : {}),
 
         ...(enableColumnReordering
             ? {
@@ -761,7 +723,26 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             ? { getFacetedRowModel: getFacetedRowModel(), getFacetedUniqueValues: getFacetedUniqueValues() }
             : {}),
         ...(enablePagination && !isServerPagination ? { getPaginationRowModel: getPaginationRowModel() } : {}),
-        ...(expandEnabled ? { getExpandedRowModel: getExpandedRowModel() } : {}),
+        ...(rowGroupingActive
+            ? {
+                  // Each group row shows its value + count in its grouping column and subtotals
+                  // in the others. Grouped columns are moved by `groupingColumnOrder` above.
+                  getGroupedRowModel: getGroupedRowModel(),
+                  groupedColumnMode: false as const,
+                  onGroupingChange: (u: any) => {
+                      const next: string[] = typeof u === 'function' ? u(uiRef.current.grouping) : u;
+                      onRowGroupingChangeRef.current?.(next);
+                      dispatch({ type: 'SET_GROUPING', payload: next });
+                  },
+              }
+            : {}),
+        enableGrouping: rowGroupingActive,
+        // TanStack's grouping feature gives EVERY column a default `aggregatedCell` (toString)
+        // and `aggregationFn: 'auto'` (sums any number column). Clear both, so only a column's
+        // own `aggregation` / `aggregationFn` / `aggregatedCell` makes a subtotal, and the grid
+        // formats it.
+        defaultColumn: { aggregatedCell: undefined, aggregationFn: undefined } as any,
+        ...(expansionModelEnabled ? { getExpandedRowModel: getExpandedRowModel() } : {}),
 
         enableSorting,
         manualSorting: isServerSorting,
@@ -777,8 +758,15 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         enableRowPinning: rowPinningActive,
         // Expansion: tree rows are expandable only when they have children; detail-panel
         // rows default to expandable (callers can override via getRowCanExpand).
-        ...(expandEnabled
-            ? { getRowCanExpand: (getRowCanExpand ?? (hasTree ? (r: any) => (r.subRows?.length ?? 0) > 0 : () => true)) as any }
+        // Group rows always expand; other rows follow the detail-panel / tree rules.
+        ...(expansionModelEnabled
+            ? {
+                  getRowCanExpand: ((r: any) => {
+                      if (r.getIsGrouped?.()) return true;
+                      if (!expandEnabled) return false;
+                      return (getRowCanExpand ?? (hasTree ? (x: any) => (x.subRows?.length ?? 0) > 0 : () => true))(r);
+                  }) as any,
+              }
             : {}),
 
         manualPagination: isServerPagination,
@@ -804,6 +792,21 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
     // aria, selection counts, getSelectedRows(), and getSelectedCount() all agree.
     const effectiveTotalRow = table.getRowCount();
 
+    // Keep the page in range when rows disappear (a delete, a smaller server total). The page
+    // used to stay put, leaving an empty page and an out-of-range pager. Skipped while loading
+    // and while the total is unknown (0), so a restored page survives until its data arrives.
+    useEffect(() => {
+        if (!enablePagination || tableLoading) return;
+        const { pageIndex, pageSize } = ui.pagination;
+        if (pageIndex <= 0 || effectiveTotalRow <= 0 || pageSize <= 0) return;
+        const lastPage = Math.ceil(effectiveTotalRow / pageSize) - 1;
+        if (pageIndex <= lastPage) return;
+        const next = { pageIndex: lastPage, pageSize };
+        onPaginationChangeRef.current?.(next as PaginationState);
+        nextFetchDelayRef.current = 0;
+        dispatch({ type: 'SET_PAGINATION', payload: next });
+    }, [enablePagination, tableLoading, ui.pagination, effectiveTotalRow, onPaginationChangeRef]);
+
     // Reactive dirty flag for the Views control (recomputes on every layout change, and
     // on the render that populates the api — unlike an imperative api.views.isDirty() read).
     const activeViewBody = savedViews.find((v) => v.id === activeViewId)?.state;
@@ -811,21 +814,29 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         ? stableStringify(buildViewSnapshot(table.getState(), controlledDensity !== undefined ? undefined : ui.density)) !== stableStringify(activeViewBody)
         : false;
 
+    // Selection totals count the underlying rows; with grouping, getRowCount() counts groups.
+    const selectionTotal =
+        rowGroupingActive && ui.grouping.length > 0
+            ? table.getFilteredRowModel().rows.length
+            : effectiveTotalRow;
+
     const isSomeRowsSelected = useMemo(() => {
         if (!enableBulkActions || !enableRowSelection) return false;
-        if (ui.selectionState.type === 'exclude') return ui.selectionState.ids.length < effectiveTotalRow;
+        if (ui.selectionState.type === 'exclude') return ui.selectionState.ids.length < selectionTotal;
         return ui.selectionState.ids.length > 0;
-    }, [enableBulkActions, enableRowSelection, ui.selectionState, effectiveTotalRow]);
+    }, [enableBulkActions, enableRowSelection, ui.selectionState, selectionTotal]);
 
     const selectedRowCount = useMemo(() => {
         if (!enableBulkActions || !enableRowSelection) return 0;
         // Clamp: the exclude `ids` accumulate across the full dataset and can exceed the
         // filtered total, so never report a negative count (matches SelectionFeature).
-        if (ui.selectionState.type === 'exclude') return Math.max(0, effectiveTotalRow - ui.selectionState.ids.length);
+        if (ui.selectionState.type === 'exclude') return Math.max(0, selectionTotal - ui.selectionState.ids.length);
         return ui.selectionState.ids.length;
-    }, [enableBulkActions, enableRowSelection, ui.selectionState, effectiveTotalRow]);
+    }, [enableBulkActions, enableRowSelection, ui.selectionState, selectionTotal]);
 
-    const shouldVirtualize = enableVirtualization && rows.length > 0;
+    // Same rule as the view (GridView only virtualizes without pagination): otherwise the
+    // virtualizer ran — scroll listener, measurements — for rows it never rendered.
+    const shouldVirtualize = enableVirtualization && !enablePagination && rows.length > 0;
     const rowVirtualizer = useVirtualizer({
         count: rows.length,
         getScrollElement: () => tableContainerRef.current,
@@ -904,48 +915,8 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         cb(payload as Partial<TableState>);
     }, [table, ui.sorting, ui.pagination, ui.globalFilter, ui.columnFilter, ui.columnVisibility, ui.columnSizing, ui.columnOrder, ui.columnPinning, ui.rowPinning, onDataStateChangeRef]);
 
-    // Persistence: write the whitelisted state to storage on change (debounced).
-    const persistInclude = useMemo(() => persist?.include ?? DEFAULT_PERSIST_KEYS, [persist]);
-    // Only react to expansion changes when expansion is actually persisted, so a tree
-    // grid that didn't opt in doesn't re-write storage on every expand/collapse.
-    const persistsExpanded = persistInclude.includes('expanded');
-    const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    useEffect(() => {
-        if (!stateKey || !persistStorage) return;
-        const live = table.getState();
-        const snapshot: Partial<TableState> = {
-            sorting: live.sorting,
-            pagination: live.pagination,
-            globalFilter: live.globalFilter,
-            columnFilter: live.columnFilter,
-            columnVisibility: live.columnVisibility,
-            columnSizing: live.columnSizing,
-            columnOrder: live.columnOrder,
-            columnPinning: live.columnPinning,
-            rowPinning: live.rowPinning,
-            density: controlledDensity ?? uiRef.current.density,
-            // ExpandedState is `true | Record` — persist faithfully (true = expand-all).
-            expanded: live.expanded,
-        };
-        if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
-        persistTimerRef.current = setTimeout(() => {
-            writePersistedState(persistStorage, stateKey, snapshot, persistInclude);
-        }, persist?.debounceMs ?? 300);
-        return () => { if (persistTimerRef.current) clearTimeout(persistTimerRef.current); };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [stateKey, persistStorage, persistInclude, table, ui.sorting, ui.pagination, ui.globalFilter, ui.columnFilter, ui.columnVisibility, ui.columnSizing, ui.columnOrder, ui.columnPinning, ui.rowPinning, ui.density, persistsExpanded ? ui.expanded : 0]);
-
-    // Persist the built-in (uncontrolled) saved-views list under dt:<stateKey>:views.
-    const viewsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    useEffect(() => {
-        if (viewsControlled || !stateKey || !persistStorage) return;
-        if (viewsTimerRef.current) clearTimeout(viewsTimerRef.current);
-        viewsTimerRef.current = setTimeout(() => {
-            writePersistedViews(persistStorage, stateKey, viewsFile);
-        }, persist?.debounceMs ?? 300);
-        return () => { if (viewsTimerRef.current) clearTimeout(viewsTimerRef.current); };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [viewsControlled, stateKey, persistStorage, viewsFile]);
+    // Persistence: write the layout and the saved views to storage (debounced).
+    usePersistenceWriter({ stateKey, persistStorage, persist, table, ui, uiRef, controlledDensity, viewsControlled, viewsFile });
 
     const normalizeRefreshOptions = useCallback(
         (options?: boolean | DataRefreshOptions, fallbackReason = 'refresh') => {
@@ -974,11 +945,28 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             const paginationChanged =
                 !!nextPagination &&
                 (nextPagination.pageIndex !== current.pageIndex || nextPagination.pageSize !== current.pageSize);
+            // `onRefreshData` lets an app refetch data the grid doesn't load itself (it was
+            // declared and documented but never called). A failure goes to `onFetchError`.
+            const onRefresh = onRefreshDataRef.current;
+            if (onRefresh) {
+                const s = uiRef.current;
+                const pagination = nextPagination ?? current;
+                const filters = { globalFilter: s.globalFilter, pagination, columnFilter: s.columnFilter, sorting: s.sorting };
+                try {
+                    await onRefresh({
+                        filters,
+                        state: { ...filters, columnVisibility: s.columnVisibility, columnOrder: s.columnOrder, columnPinning: s.columnPinning, columnSizing: s.columnSizing, selectionState: s.selectionState },
+                        options: n,
+                    });
+                } catch (error) {
+                    onFetchErrorRef.current?.(error, { reason: n.reason, force: n.force });
+                }
+            }
             if (!paginationChanged) {
                 await fetchData({}, { delay: 0, meta: { reason: n.reason, force: n.force } });
             }
         },
-        [enablePagination, fetchData, normalizeRefreshOptions, onPaginationChangeRef, uiRef],
+        [enablePagination, fetchData, normalizeRefreshOptions, onPaginationChangeRef, onRefreshDataRef, onFetchErrorRef, uiRef],
     );
 
     const getResetPayload = useCallback((): Partial<EngineUIState> => {
@@ -997,6 +985,8 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             columnOrder: initialStateConfig.columnOrder || [],
             columnPinning: initialColumnPinning,
             rowPinning: initialRowPinning,
+            grouping: initialStateConfig.grouping ?? [],
+            pivot: initialStateConfig.pivot ?? null,
         };
     }, [enablePagination, initialStateConfig, initialRowPinning, uiRef]);
 
@@ -1014,748 +1004,118 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         );
     }, [enablePagination, fetchData, getResetPayload]);
 
-    // --- export policy
-    const setExportControllerSafely = useCallback(
-        (value: AbortController | null | ((current: AbortController | null) => AbortController | null)) => {
-            setExportController((current) => {
-                const next = typeof value === 'function' ? (value as any)(current) : value;
-                exportControllerRef.current = next;
-                return next;
-            });
-        },
-        [],
-    );
-
-    const handleExportProgressInternal = useCallback((p: ExportProgressPayload) => {
-        setExportProgress(p || {});
-        onExportProgressRef.current?.(p);
-    }, [onExportProgressRef]);
-
-    const handleExportStateChangeInternal = useCallback((s: ExportStateChange) => {
-        setExportPhase(s.phase);
-        if (s.processedRows !== undefined || s.totalRows !== undefined || s.percentage !== undefined) {
-            setExportProgress({ processedRows: s.processedRows, totalRows: s.totalRows, percentage: s.percentage });
-        }
-        onExportStateChangeRef.current?.(s);
-    }, [onExportStateChangeRef]);
-
-    const runExportWithPolicy = useCallback(
-        async (options: {
-            format: 'csv' | 'excel';
-            filename: string;
-            mode: 'client' | 'server';
-            execute: (controller: AbortController) => Promise<void>;
-        }) => {
-            const { format, filename, mode, execute } = options;
-            const startExecution = async () => {
-                const controller = new AbortController();
-                setExportProgress({});
-                setExportControllerSafely(controller);
-                try {
-                    await execute(controller);
-                } finally {
-                    setExportControllerSafely((cur) => (cur === controller ? null : cur));
-                }
-            };
-
-            if (exportConcurrency === 'queue') {
-                setQueuedExportCount((p) => p + 1);
-                const runQueued = async () => {
-                    setQueuedExportCount((p) => Math.max(0, p - 1));
-                    await startExecution();
-                };
-                const queuedPromise = exportQueueRef.current.catch(() => undefined).then(runQueued);
-                exportQueueRef.current = queuedPromise;
-                return queuedPromise;
-            }
-
-            const active = exportControllerRef.current;
-            if (active) {
-                if (exportConcurrency === 'ignoreIfRunning') {
-                    handleExportStateChangeInternal({
-                        phase: 'error',
-                        mode,
-                        format,
-                        filename,
-                        message: 'An export is already running',
-                        code: 'EXPORT_IN_PROGRESS',
-                    });
-                    onExportErrorRef.current?.({ message: 'An export is already running', code: 'EXPORT_IN_PROGRESS' });
-                    return;
-                }
-                if (exportConcurrency === 'cancelAndRestart') active.abort();
-            }
-            await startExecution();
-        },
-        [exportConcurrency, handleExportStateChangeInternal, onExportErrorRef, setExportControllerSafely],
-    );
-
-    const handleCancelExport = useCallback(() => {
-        const active = exportControllerRef.current;
-        if (!active) return;
-        active.abort();
-        setExportControllerSafely((cur) => (cur === active ? null : cur));
-        onExportCancelRef.current?.();
-    }, [onExportCancelRef, setExportControllerSafely]);
-
-    const isExporting = exportController !== null;
+    // --- export runner (state + the run / cancel / queue policy)
+    const {
+        exportPhase,
+        exportProgress,
+        isExporting,
+        exportControllerRef,
+        runExportWithPolicy,
+        handleCancelExport,
+        handleExportProgressInternal,
+        handleExportStateChangeInternal,
+    } = useExportRunner({ exportConcurrency, onExportProgressRef, onExportStateChangeRef, onExportCancelRef, onExportErrorRef });
 
     // --- stable API (created once, methods read latest via refs)
+    // Listeners of `api.subscribe` (standalone panels): told after every engine render.
+    const listenersRef = useRef<Set<() => void>>(new Set());
     if (!apiRef.current) {
         apiRef.current = {} as DataTableApi<T>;
         // Pre-seed the editing namespace — whole-row edit state lives in GridView, which
         // registers the handlers; pre-seeding keeps createRowEditAction's lazy reads safe.
         apiRef.current.editing = {} as DataTableApi<T>['editing'];
+        // Defined here, not in the install effect, so a component mounted before the grid
+        // (a sibling earlier in the tree) can subscribe in its own effect.
+        const listeners = listenersRef.current;
+        apiRef.current.subscribe = (listener: () => void) => {
+            listeners.add(listener);
+            return () => { listeners.delete(listener); };
+        };
     }
     const tableRef = useLatestRef(table);
+    const localeTextRef = useLatestRef(localeText);
 
     useEffect(() => {
         const api = apiRef.current!;
+
         api.table = { getTable: () => tableRef.current };
 
-        api.state = {
-            getTableState: () => tableRef.current.getState() as Partial<TableState>,
-            getCurrentFilters: () => tableRef.current.getState().columnFilter,
-            getCurrentSorting: () => tableRef.current.getState().sorting,
-            getCurrentPagination: () => tableRef.current.getState().pagination,
-            getCurrentSelection: () => uiRef.current.selectionState,
-            getGlobalFilter: () => tableRef.current.getState().globalFilter,
+        // The namespaces live in ./api/*; each reads the engine through this context.
+        const ctx: EngineApiContext<T> = {
+            onRowGroupingChangeRef,
+            onPivotModelChangeRef,
+            localeTextRef,
+            activeViewIdRef,
+            controlledDensity,
+            dataMode,
+            dataRef,
+            dispatch,
+            enablePagination,
+            exportChunkSize,
+            exportControllerRef,
+            exportExcelWriter,
+            exportFetchConcurrency,
+            exportFilename,
+            exportInterPageDelayMs,
+            exportMaxClientRows,
+            exportMode,
+            exportPollIntervalMs,
+            exportProgressEvery,
+            exportRenameDownload,
+            exportSanitizeCSV,
+            exportSink,
+            exportStrictTotalCheck,
+            exportTruncateXlsx,
+            getRowId,
+            handleCancelExport,
+            handleColumnFilterChangeHandler,
+            handleExportProgressInternal,
+            handleExportStateChangeInternal,
+            initialColumnPinning,
+            initialDensity,
+            initialRowPinning,
+            initialStateConfig,
+            nextFetchDelayRef,
+            onActiveViewChangeRef,
+            onClipboardCopyRef,
+            onColumnOrderChangeRef,
+            onColumnPinningChangeRef,
+            onColumnSizingChangeRef,
+            onExportCompleteRef,
+            onExportErrorRef,
+            onExportPollRef,
+            onExportStreamRef,
+            onFetchDataRef,
+            onGlobalFilterChangeRef,
+            onPaginationChangeRef,
+            onRowPinningChangeRef,
+            onServerExportRef,
+            onSortingChangeRef,
+            onViewsChangeRef,
+            panelNonceRef,
+            resetAllAndReload,
+            rowPinningActiveRef,
+            runExportWithPolicy,
+            savedViewsRef,
+            serverDataRef,
+            setColumnsPanelSignal,
+            setFilterPanelRequest,
+            setServerData,
+            setServerTotal,
+            setViewsFile,
+            tableContainerRef,
+            tableRef,
+            triggerRefresh,
+            uiRef,
+            viewsControlledRef,
         };
-
-        const getBaseData = () => {
-            const sData = serverDataRef.current;
-            return sData !== null ? sData : dataRef.current;
-        };
-        const getRowIndexById = (arr: T[], rowId: string) =>
-            arr.findIndex((row, i) => getRowId(row, i) === rowId);
-
-        api.data = {
-            refresh: (options?: DataRefreshApiInput) => void triggerRefresh(options, 'refresh'),
-            reload: (options: DataRefreshApiOptions = {}) => void triggerRefresh({ ...options, reason: options.reason ?? 'reload' }, 'reload'),
-            resetAll: () => resetAllAndReload(),
-            getAllData: () => [...getBaseData()],
-            getRowData: (rowId: string) => tableRef.current.getRowModel().rows.find((r: any) => r.id === rowId)?.original as T | undefined,
-            getRowByIndex: (index: number) => tableRef.current.getRowModel().rows[index]?.original as T | undefined,
-            getDataCount: () => getBaseData().length,
-            getFilteredDataCount: () => tableRef.current.getFilteredRowModel().rows.length,
-            updateRow: (rowId, updates) => {
-                const base = getBaseData();
-                const idx = getRowIndexById(base, rowId);
-                if (idx === -1) return;
-                const next = [...base];
-                next[idx] = { ...next[idx], ...updates } as T;
-                setServerData(next);
-                setServerTotal(next.length);
-            },
-            updateRowByIndex: (index, updates) => {
-                const base = getBaseData();
-                if (index < 0 || index >= base.length) return;
-                const next = [...base];
-                next[index] = { ...next[index], ...updates } as T;
-                setServerData(next);
-                setServerTotal(next.length);
-            },
-            insertRow: (newRow, index) => {
-                const base = getBaseData();
-                const next = index == null ? [...base, newRow] : [...base.slice(0, index), newRow, ...base.slice(index)];
-                setServerData(next);
-                setServerTotal(next.length);
-            },
-            deleteRow: (rowId) => {
-                const base = getBaseData();
-                const idx = getRowIndexById(base, rowId);
-                if (idx === -1) return;
-                const next = base.filter((_, i) => i !== idx);
-                setServerData(next);
-                setServerTotal(next.length);
-            },
-            deleteRowByIndex: (index) => {
-                const base = getBaseData();
-                if (index < 0 || index >= base.length) return;
-                const next = base.filter((_, i) => i !== index);
-                setServerData(next);
-                setServerTotal(next.length);
-            },
-            deleteSelectedRows: () => {
-                const state = tableRef.current.getSelectionState?.();
-                if (!state || state.type !== 'include' || !state.ids.length) return;
-                const base = getBaseData();
-                const ids = new Set(state.ids);
-                const next = base.filter((row, i) => !ids.has(getRowId(row, i)));
-                setServerData(next);
-                setServerTotal(next.length);
-                tableRef.current.deselectAll?.();
-            },
-            replaceAllData: (newData) => {
-                setServerData(newData);
-                setServerTotal(newData.length);
-            },
-            updateMultipleRows: (updates) => {
-                const base = getBaseData();
-                const next = [...base];
-                for (const { rowId, data: u } of updates) {
-                    const idx = getRowIndexById(next, rowId);
-                    if (idx !== -1) next[idx] = { ...next[idx], ...u } as T;
-                }
-                setServerData(next);
-                setServerTotal(next.length);
-            },
-            insertMultipleRows: (newRows, startIndex) => {
-                const base = getBaseData();
-                const idx = startIndex ?? base.length;
-                const next = [...base.slice(0, idx), ...newRows, ...base.slice(idx)];
-                setServerData(next);
-                setServerTotal(next.length);
-            },
-            deleteMultipleRows: (rowIds) => {
-                const ids = new Set(rowIds);
-                const base = getBaseData();
-                const next = base.filter((row, i) => !ids.has(getRowId(row, i)));
-                setServerData(next);
-                setServerTotal(next.length);
-            },
-            updateField: (rowId, fieldName, value) => api.data.updateRow(rowId, { [fieldName]: value } as Partial<T>),
-            updateFieldByIndex: (index, fieldName, value) => api.data.updateRowByIndex(index, { [fieldName]: value } as Partial<T>),
-            findRows: (predicate) => getBaseData().filter(predicate),
-            findRowIndex: (predicate) => getBaseData().findIndex(predicate),
-        };
-
-        // Density is captured only when the engine owns it (omit when controlled — the
-        // engine can't restore a controlled density prop, so a view must not claim to).
-        const snapshotDensity = () => (controlledDensity !== undefined ? undefined : uiRef.current.density);
-        api.layout = {
-            saveLayout: () => buildViewSnapshot(tableRef.current.getState(), snapshotDensity()),
-            restoreLayout: (layout) => {
-                if (layout.columnVisibility) dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: layout.columnVisibility });
-                if (layout.columnOrder) {
-                    dispatch({ type: 'SET_COLUMN_ORDER', payload: layout.columnOrder });
-                    onColumnOrderChangeRef.current?.(layout.columnOrder);
-                }
-                if (layout.columnSizing) {
-                    dispatch({ type: 'SET_COLUMN_SIZING', payload: layout.columnSizing });
-                    onColumnSizingChangeRef.current?.(layout.columnSizing);
-                }
-                if (layout.columnPinning) {
-                    dispatch({ type: 'SET_COLUMN_PINNING', payload: layout.columnPinning });
-                    onColumnPinningChangeRef.current?.(layout.columnPinning);
-                }
-                if (layout.rowPinning) {
-                    dispatch({ type: 'SET_ROW_PINNING', payload: layout.rowPinning });
-                    onRowPinningChangeRef.current?.(layout.rowPinning);
-                }
-                if (layout.globalFilter !== undefined) dispatch({ type: 'SET_GLOBAL_FILTER_RESET_PAGE', payload: layout.globalFilter });
-                if (layout.columnFilter) dispatch({ type: 'SET_COLUMN_FILTER', payload: layout.columnFilter });
-                if (layout.sorting) {
-                    const cleaned = layout.sorting.filter((s: any) => s?.id);
-                    onSortingChangeRef.current?.(cleaned);
-                    dispatch({ type: 'SET_SORTING_RESET_PAGE', payload: cleaned });
-                }
-                // Inert when density is controlled (a controlled prop wins at render).
-                if (layout.density) dispatch({ type: 'SET_DENSITY', payload: layout.density });
-                // Pagination LAST: the *_RESET_PAGE dispatches above force pageIndex→0, so
-                // restoring the saved page must come after them or it gets clobbered.
-                if (layout.pagination && enablePagination) dispatch({ type: 'SET_PAGINATION', payload: layout.pagination });
-            },
-            // Layout-only reset of a configurable subset — never reloads data. Backs the
-            // toolbar "Reset layout" button. `api.*` namespaces are all populated on this
-            // same `api` object before any handler fires, so referencing them here is safe.
-            reset: (actions?: ResetLayoutAction[]) => {
-                const acts = actions && actions.length ? actions : DEFAULT_RESET_ACTIONS;
-                if (acts.includes('columnOrder')) api.columnOrdering.resetColumnOrder();
-                if (acts.includes('columnPinning')) api.columnPinning.resetColumnPinning();
-                if (acts.includes('columnSizing')) api.columnResizing.resetColumnSizing();
-                if (acts.includes('columnVisibility')) api.columnVisibility.resetColumnVisibility();
-                if (acts.includes('rowPinning')) api.rowPinning.resetRowPinning();
-                if (acts.includes('filters')) api.filtering.clearAllFilters();
-                if (acts.includes('sorting')) api.sorting.resetSorting();
-                if (acts.includes('pagination')) api.pagination.resetPagination();
-            },
-            resetLayout: () => {
-                dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: initialStateConfig.columnVisibility || {} });
-                dispatch({ type: 'SET_COLUMN_ORDER', payload: initialStateConfig.columnOrder || [] });
-                dispatch({ type: 'SET_COLUMN_SIZING', payload: initialStateConfig.columnSizing || {} });
-                dispatch({ type: 'SET_COLUMN_PINNING', payload: initialColumnPinning });
-                dispatch({ type: 'SET_ROW_PINNING', payload: initialRowPinning });
-                dispatch({ type: 'SET_GLOBAL_FILTER_RESET_PAGE', payload: '' });
-                dispatch({ type: 'SET_COLUMN_FILTER', payload: (initialStateConfig.columnFilter || DEFAULT_INITIAL_STATE.columnFilter) as ColumnFilterState });
-                dispatch({ type: 'SET_SORTING_RESET_PAGE', payload: initialStateConfig.sorting || [] });
-                dispatch({ type: 'SET_PAGINATION', payload: initialStateConfig.pagination || { pageIndex: 0, pageSize: 10 } });
-                dispatch({ type: 'SET_DENSITY', payload: initialDensity });
-            },
-            resetAll: () => {
-                api.layout.resetLayout();
-                resetAllAndReload();
-            },
-        };
-
-        // Saved/named views — thin wrapper over api.layout (capture/restore the full
-        // layout). Commits to the controlled callbacks or the built-in viewsFile state.
-        // Passing the SAME views ref when only the active id changes avoids a spurious
-        // onViewsChange in controlled mode.
-        const newViewId = () => `view-${Math.random().toString(36).slice(2, 10)}`;
-        const commitViewsState = (nextViews: SavedView[], nextActiveId: string | null) => {
-            const viewsChanged = nextViews !== savedViewsRef.current;
-            const activeChanged = nextActiveId !== activeViewIdRef.current;
-            if (viewsControlledRef.current) {
-                if (viewsChanged) onViewsChangeRef.current?.(nextViews);
-                if (activeChanged) onActiveViewChangeRef.current?.(nextActiveId);
-            } else {
-                setViewsFile({ version: 1, views: nextViews, activeViewId: nextActiveId });
-            }
-        };
-        api.views = {
-            listViews: () => savedViewsRef.current,
-            getActiveViewId: () => activeViewIdRef.current,
-            getActiveView: () => savedViewsRef.current.find((v) => v.id === activeViewIdRef.current) ?? null,
-            saveView: (name) => {
-                const view: SavedView = { id: newViewId(), name, state: api.layout.saveLayout() as ViewBody, createdAt: Date.now() };
-                commitViewsState([...savedViewsRef.current, view], view.id);
-                return view;
-            },
-            updateView: (id) => {
-                const body = api.layout.saveLayout() as ViewBody;
-                commitViewsState(
-                    savedViewsRef.current.map((v) => (v.id === id ? { ...v, state: body, updatedAt: Date.now() } : v)),
-                    activeViewIdRef.current,
-                );
-            },
-            applyView: (id) => {
-                const view = savedViewsRef.current.find((v) => v.id === id);
-                if (!view) return;
-                api.layout.restoreLayout(view.state);
-                commitViewsState(savedViewsRef.current, id); // only the active id changes
-            },
-            renameView: (id, name) => {
-                commitViewsState(savedViewsRef.current.map((v) => (v.id === id ? { ...v, name } : v)), activeViewIdRef.current);
-            },
-            deleteView: (id) => {
-                const wasActive = activeViewIdRef.current === id;
-                commitViewsState(savedViewsRef.current.filter((v) => v.id !== id), wasActive ? null : activeViewIdRef.current);
-                if (wasActive) api.layout.resetLayout(); // deleting the active view → back to Default
-            },
-            resetView: () => {
-                api.layout.resetLayout();
-                commitViewsState(savedViewsRef.current, null);
-            },
-            isDirty: () => {
-                const active = savedViewsRef.current.find((v) => v.id === activeViewIdRef.current);
-                if (!active) return false; // no active saved view → nothing to be dirty against
-                return stableStringify(buildViewSnapshot(tableRef.current.getState(), snapshotDensity())) !== stableStringify(active.state);
-            },
-        };
-
-        api.sorting = {
-            setSorting: (next) => {
-                const cleaned = (next || []).filter((s: any) => s?.id);
-                onSortingChangeRef.current?.(cleaned);
-                nextFetchDelayRef.current = 0;
-                dispatch({ type: 'SET_SORTING_RESET_PAGE', payload: cleaned });
-            },
-            sortColumn: (columnId, direction) => {
-                const next: SortingState = direction === false ? [] : [{ id: columnId, desc: direction === 'desc' }];
-                onSortingChangeRef.current?.(next);
-                nextFetchDelayRef.current = 0;
-                dispatch({ type: 'SET_SORTING_RESET_PAGE', payload: next });
-            },
-            clearSorting: () => {
-                onSortingChangeRef.current?.([]);
-                nextFetchDelayRef.current = 0;
-                dispatch({ type: 'SET_SORTING_RESET_PAGE', payload: [] });
-            },
-            resetSorting: () => {
-                const next = (initialStateConfig.sorting || []) as SortingState;
-                onSortingChangeRef.current?.(next);
-                nextFetchDelayRef.current = 0;
-                dispatch({ type: 'SET_SORTING_RESET_PAGE', payload: next });
-            },
-        };
-
-        api.pagination = {
-            goToPage: (pageIndex) => {
-                const prev = uiRef.current.pagination;
-                const next = { ...prev, pageIndex };
-                onPaginationChangeRef.current?.(next as PaginationState);
-                nextFetchDelayRef.current = 0;
-                dispatch({ type: 'SET_PAGINATION', payload: next });
-            },
-            nextPage: () => {
-                const prev = uiRef.current.pagination;
-                api.pagination.goToPage(Math.min(prev.pageIndex + 1, Math.max(0, Math.ceil((effectiveTotalRow ?? 0) / prev.pageSize) - 1)));
-            },
-            previousPage: () => {
-                const prev = uiRef.current.pagination;
-                api.pagination.goToPage(Math.max(0, prev.pageIndex - 1));
-            },
-            setPageSize: (pageSize) => {
-                const next = { pageIndex: 0, pageSize };
-                onPaginationChangeRef.current?.(next as PaginationState);
-                nextFetchDelayRef.current = 0;
-                dispatch({ type: 'SET_PAGINATION', payload: next });
-            },
-            goToFirstPage: () => api.pagination.goToPage(0),
-            goToLastPage: () => {
-                const prev = uiRef.current.pagination;
-                api.pagination.goToPage(Math.max(0, Math.ceil((effectiveTotalRow ?? 0) / prev.pageSize) - 1));
-            },
-            resetPagination: () => {
-                const next = (initialStateConfig.pagination || { pageIndex: 0, pageSize: 10 }) as any;
-                onPaginationChangeRef.current?.(next);
-                nextFetchDelayRef.current = 0;
-                dispatch({ type: 'SET_PAGINATION', payload: next });
-            },
-        };
-
-        api.filtering = {
-            setGlobalFilter: (filter) => {
-                onGlobalFilterChangeRef.current?.(filter);
-                nextFetchDelayRef.current = 400;
-                dispatch({ type: 'SET_GLOBAL_FILTER_RESET_PAGE', payload: filter });
-            },
-            clearGlobalFilter: () => {
-                onGlobalFilterChangeRef.current?.('');
-                nextFetchDelayRef.current = 400;
-                dispatch({ type: 'SET_GLOBAL_FILTER_RESET_PAGE', payload: '' });
-            },
-            setColumnFilters: (filters, isApply = false) => handleColumnFilterChangeHandler(filters, isApply),
-            addColumnFilter: (columnId, operator, value) => tableRef.current.addColumnFilter?.(columnId, operator, value),
-            removeColumnFilter: (filterId) => tableRef.current.removeColumnFilter?.(filterId),
-            clearAllFilters: () => tableRef.current.resetColumnFilter?.(),
-            resetFilters: () => {
-                const reset = (initialStateConfig.columnFilter ?? DEFAULT_INITIAL_STATE.columnFilter) as ColumnFilterState;
-                handleColumnFilterChangeHandler(reset, true);
-            },
-            // Signal the toolbar filter control to open, pre-targeting this column (bumped nonce
-            // so re-opening the same column re-fires). No-op UI-wise if the control isn't mounted.
-            openColumnFilter: (columnId) => setFilterPanelRequest({ columnId, nonce: ++panelNonceRef.current }),
-            // Remove just this column's rules (applied + pending) and apply, so the page resets,
-            // server mode refetches, and the user's onColumnFilterChange(next, true) fires.
-            clearColumnFilter: (columnId) => {
-                const cur = (tableRef.current.getColumnFilterState?.() ?? DEFAULT_INITIAL_STATE.columnFilter) as ColumnFilterState;
-                // Default the arrays — a partial/legacy persisted columnFilter may omit them.
-                handleColumnFilterChangeHandler({
-                    ...cur,
-                    filters: (cur.filters ?? []).filter((f) => f.columnId !== columnId),
-                    pendingFilters: (cur.pendingFilters ?? []).filter((f) => f.columnId !== columnId),
-                }, true);
-            },
-        };
-
-        api.columnVisibility = {
-            showColumn: (id) => dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: { ...uiRef.current.columnVisibility, [id]: true } }),
-            hideColumn: (id) => dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: { ...uiRef.current.columnVisibility, [id]: false } }),
-            toggleColumn: (id) => {
-                // Read actual visibility (absent in the map = visible) so the first
-                // toggle on a default-visible column correctly hides it.
-                const isVisible = tableRef.current.getColumn(id)?.getIsVisible() ?? true;
-                dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: { ...uiRef.current.columnVisibility, [id]: !isVisible } });
-            },
-            showAllColumns: () => dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: {} }),
-            hideAllColumns: () => {
-                const all = tableRef.current.getAllLeafColumns().reduce((acc, col) => ({ ...acc, [col.id]: false }), {} as Record<string, boolean>);
-                dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: all });
-            },
-            resetColumnVisibility: () => dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: initialStateConfig.columnVisibility || {} }),
-            // Signal the toolbar to open its "Columns" management panel (no-op if not mounted).
-            openPanel: () => setColumnsPanelSignal((n) => n + 1),
-        };
-
-        api.columnOrdering = {
-            setColumnOrder: (next) => {
-                dispatch({ type: 'SET_COLUMN_ORDER', payload: next });
-                onColumnOrderChangeRef.current?.(next);
-            },
-            moveColumn: (columnId, toIndex) => {
-                const order = uiRef.current.columnOrder.length ? uiRef.current.columnOrder : tableRef.current.getAllLeafColumns().map((c: any) => c.id);
-                const from = order.indexOf(columnId);
-                if (from === -1 || toIndex < 0 || toIndex >= order.length) return;
-                const next = [...order];
-                next.splice(from, 1);
-                next.splice(toIndex, 0, columnId);
-                dispatch({ type: 'SET_COLUMN_ORDER', payload: next });
-                onColumnOrderChangeRef.current?.(next);
-            },
-            resetColumnOrder: () => dispatch({ type: 'SET_COLUMN_ORDER', payload: initialStateConfig.columnOrder || [] }),
-        };
-
-        // Rank a column id by its position in the current visual column order, so
-        // pinned columns within a side always render in column order (e.g. the
-        // last column stays rightmost when pinned right).
-        const columnRank = () => {
-            const order = uiRef.current.columnOrder.length
-                ? uiRef.current.columnOrder
-                : tableRef.current.getAllLeafColumns().map((c: any) => c.id);
-            return (id: string) => {
-                const i = order.indexOf(id);
-                return i < 0 ? Number.MAX_SAFE_INTEGER : i;
-            };
-        };
-
-        api.columnPinning = {
-            pinColumnLeft: (columnId) => {
-                const cur = uiRef.current.columnPinning;
-                const rank = columnRank();
-                const left = [...cur.left!.filter((id) => id !== columnId), columnId].sort((a, b) => rank(a) - rank(b));
-                const right = cur.right!.filter((id) => id !== columnId);
-                dispatch({ type: 'SET_COLUMN_PINNING', payload: { left, right } });
-                onColumnPinningChangeRef.current?.({ left, right });
-            },
-            pinColumnRight: (columnId) => {
-                const cur = uiRef.current.columnPinning;
-                const rank = columnRank();
-                const left = cur.left!.filter((id) => id !== columnId);
-                const right = [...cur.right!.filter((id) => id !== columnId), columnId].sort((a, b) => rank(a) - rank(b));
-                dispatch({ type: 'SET_COLUMN_PINNING', payload: { left, right } });
-                onColumnPinningChangeRef.current?.({ left, right });
-            },
-            unpinColumn: (columnId) => {
-                const cur = uiRef.current.columnPinning;
-                const left = cur.left!.filter((id) => id !== columnId);
-                const right = cur.right!.filter((id) => id !== columnId);
-                dispatch({ type: 'SET_COLUMN_PINNING', payload: { left, right } });
-                onColumnPinningChangeRef.current?.({ left, right });
-            },
-            setPinning: (next) => {
-                dispatch({ type: 'SET_COLUMN_PINNING', payload: next });
-                onColumnPinningChangeRef.current?.(next);
-            },
-            resetColumnPinning: () => dispatch({ type: 'SET_COLUMN_PINNING', payload: initialColumnPinning }),
-        };
-
-        // Row pinning — plain controlled array edits (mirrors columnPinning), so a row
-        // can only ever be in one band. No-ops unless rowPinningActive (client mode), so
-        // a server-mode grid neither writes dead state nor fires a spurious callback.
-        const applyRowPinning = (next: RowPinningState) => {
-            if (!rowPinningActiveRef.current) return;
-            dispatch({ type: 'SET_ROW_PINNING', payload: next });
-            onRowPinningChangeRef.current?.(next);
-        };
-        api.rowPinning = {
-            pinRowTop: (rowId) => {
-                const cur = uiRef.current.rowPinning;
-                applyRowPinning({
-                    top: [...(cur.top ?? []).filter((id) => id !== rowId), rowId],
-                    bottom: (cur.bottom ?? []).filter((id) => id !== rowId),
-                });
-            },
-            pinRowBottom: (rowId) => {
-                const cur = uiRef.current.rowPinning;
-                applyRowPinning({
-                    top: (cur.top ?? []).filter((id) => id !== rowId),
-                    bottom: [...(cur.bottom ?? []).filter((id) => id !== rowId), rowId],
-                });
-            },
-            unpinRow: (rowId) => {
-                const cur = uiRef.current.rowPinning;
-                applyRowPinning({
-                    top: (cur.top ?? []).filter((id) => id !== rowId),
-                    bottom: (cur.bottom ?? []).filter((id) => id !== rowId),
-                });
-            },
-            setRowPinning: (next) => applyRowPinning(next),
-            resetRowPinning: () => applyRowPinning(initialRowPinning),
-            getPinnedRowIds: () => uiRef.current.rowPinning,
-        };
-
-        // Auto-fit: measure the widest rendered content for a column and return a
-        // clamped pixel width. Measures only rows currently in the DOM (the virtual
-        // window / current page); browser-only (no-op under SSR).
-        const measureColumnWidth = (columnId: string): number | null => {
-            const container = tableContainerRef.current;
-            if (!container || typeof document === 'undefined') return null;
-            const sel = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(columnId) : columnId.replace(/"/g, '\\"');
-            const cells = container.querySelectorAll(`[data-col-id="${sel}"]`);
-            if (!cells.length) return null;
-            const sandbox = document.createElement('div');
-            sandbox.style.cssText = 'position:absolute;left:-99999px;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;';
-            container.appendChild(sandbox);
-            let content = 0;
-            let padX = 0;
-            cells.forEach((cell) => {
-                const cs = getComputedStyle(cell as HTMLElement);
-                const cellPad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
-                padX = Math.max(padX, cellPad);
-                const node = (cell.querySelector('[data-cell-content]') as HTMLElement) || (cell as HTMLElement);
-                // Copy the node's resolved font onto the clone — the header is bold 13px,
-                // which the relocated clone would otherwise lose (it'd inherit the root 14px/400).
-                const ncs = getComputedStyle(node);
-                const clone = node.cloneNode(true) as HTMLElement;
-                clone.style.width = 'auto';
-                clone.style.maxWidth = 'none';
-                clone.style.whiteSpace = 'nowrap';
-                clone.style.display = 'inline-block';
-                clone.style.fontFamily = ncs.fontFamily;
-                clone.style.fontSize = ncs.fontSize;
-                clone.style.fontWeight = ncs.fontWeight;
-                clone.style.fontStyle = ncs.fontStyle;
-                clone.style.letterSpacing = ncs.letterSpacing;
-                sandbox.appendChild(clone);
-                let w = clone.getBoundingClientRect().width;
-                sandbox.removeChild(clone);
-                // Percentage/100%-width content (e.g. a progress bar) collapses to ~0 once
-                // detached — fall back to the cell's current rendered content width.
-                if (w <= 0) w = Math.max(0, (cell as HTMLElement).getBoundingClientRect().width - cellPad);
-                content = Math.max(content, w);
-            });
-            container.removeChild(sandbox);
-            if (content <= 0) return null;
-            const col: any = tableRef.current.getColumn?.(columnId);
-            const min = col?.columnDef?.minSize ?? 40;
-            const max = col?.columnDef?.maxSize ?? Number.MAX_SAFE_INTEGER;
-            // Headroom for the sort icon + resize handle that share the header cell.
-            return Math.min(max, Math.max(min, Math.ceil(content + padX + 28)));
-        };
-
-        const commitSizing = (next: Record<string, number>) => {
-            dispatch({ type: 'SET_COLUMN_SIZING', payload: next });
-            onColumnSizingChangeRef.current?.(next);
-        };
-
-        api.columnResizing = {
-            resizeColumn: (columnId, width) => {
-                commitSizing({ ...uiRef.current.columnSizing, [columnId]: width });
-            },
-            autoSizeColumn: (columnId) => {
-                if (columnId.startsWith('_')) return; // special columns (selection/expand)
-                const col: any = tableRef.current.getColumn?.(columnId);
-                if (col?.getCanResize && !col.getCanResize()) return;
-                const width = measureColumnWidth(columnId);
-                if (width == null) return;
-                commitSizing({ ...uiRef.current.columnSizing, [columnId]: width });
-            },
-            autoSizeAllColumns: () => {
-                const next = { ...uiRef.current.columnSizing };
-                let changed = false;
-                for (const col of tableRef.current.getVisibleLeafColumns()) {
-                    if (col.id.startsWith('_')) continue; // skip underscore-prefixed special columns
-                    if (col.getCanResize && !col.getCanResize()) continue;
-                    const width = measureColumnWidth(col.id);
-                    if (width != null) {
-                        next[col.id] = width;
-                        changed = true;
-                    }
-                }
-                if (changed) commitSizing(next);
-            },
-            resetColumnSizing: () => dispatch({ type: 'SET_COLUMN_SIZING', payload: initialStateConfig.columnSizing || {} }),
-        };
-
-        api.aggregation = {
-            getTotals: () => {
-                const totals = computeColumnTotals(tableRef.current);
-                const out: Record<string, any> = {};
-                for (const id of Object.keys(totals)) out[id] = totals[id].value;
-                return out;
-            },
-        };
-
-        api.clipboard = {
-            // Copies the currently selected rows. In server pagination/`selectMode="all"`,
-            // selection is page-scoped (only loaded rows are serialized) — see docs. A throwing
-            // custom export transform degrades to "nothing copied" (0) rather than rejecting.
-            copySelectedRows: async (options) => {
-                try {
-                    const rows = tableRef.current.getSelectedRows();
-                    if (!rows.length) return 0;
-                    const text = rowsToDelimitedText(tableRef.current, rows, options);
-                    const ok = await writeToClipboard(text);
-                    if (ok) onClipboardCopyRef.current?.(rows.length);
-                    return ok ? rows.length : 0;
-                } catch {
-                    return 0;
-                }
-            },
-        };
-
-        api.selection = {
-            selectRow: (rowId) => tableRef.current.selectRow?.(rowId),
-            deselectRow: (rowId) => tableRef.current.deselectRow?.(rowId),
-            toggleRowSelection: (rowId) => tableRef.current.toggleRowSelected?.(rowId),
-            selectAll: () => tableRef.current.selectAll?.(),
-            deselectAll: () => tableRef.current.deselectAll?.(),
-            toggleSelectAll: () => tableRef.current.toggleAllRowsSelected?.(),
-            getSelectionState: () => tableRef.current.getSelectionState?.() || ({ ids: [], type: 'include' } as const),
-            getSelectedRows: () => tableRef.current.getSelectedRows(),
-            getSelectedCount: () => tableRef.current.getSelectedCount(),
-            isRowSelected: (rowId) => tableRef.current.getIsRowSelected(rowId) || false,
-        };
-
-        // Page rows for export via the grid's own data fetch (without disturbing the visible page).
-        // Only used when `onFetchData` is set — otherwise `runExport` uses one-shot `onServerExport`
-        // returning `{ data, total }` (see modes.ts `serverOneShot`).
-        const fetchPageForExport: FetchPage = async (pageIndex, pageSize, _signal, context) => {
-            const handler = onFetchDataRef.current;
-            if (!handler) throw new Error('Server-data export needs onFetchData (paged) or onServerExport ({ data, total }).');
-            const base = curateExportFilters(tableRef.current.getState());
-            const meta: DataFetchMeta = { reason: 'export', ...(context ? { export: context } : {}) };
-            const result = await handler({ ...base, pagination: { pageIndex, pageSize } } as any, meta);
-            return { data: result?.data ?? [], total: result?.total };
-        };
-
-        // Build the request OPTIONS from current grid state; runExport resolves the descriptor.
-        const buildExportRequestOptions = (format: 'csv' | 'excel', options: DataTableExportApiOptions) => {
-            const state = tableRef.current.getState() as any;
-            return {
-                format,
-                filename: options.filename ?? exportFilename,
-                onlyVisibleColumns: options.onlyVisibleColumns ?? true,
-                onlySelectedRows: options.onlySelectedRows,
-                columns: options.columns,
-                scope: options.scope,
-                includeHeaders: options.includeHeaders,
-                sanitizeCSV: options.sanitizeCSV ?? exportSanitizeCSV,
-                delimiter: options.delimiter,
-                filters: curateExportFilters(state),
-                sorting: state.sorting,
-                selection: tableRef.current.getSelectionState?.(),
-            };
-        };
-
-        const runUnifiedExport = async (format: 'csv' | 'excel', options: DataTableExportApiOptions) => {
-            const fn = options.filename ?? exportFilename;
-            const mode = options.mode ?? exportMode;
-            await runExportWithPolicy({
-                format,
-                filename: fn,
-                mode: mode === 'client' ? 'client' : 'server',
-                execute: async (controller) => {
-                    await runExport(tableRef.current, {
-                        mode,
-                        dataMode,
-                        request: buildExportRequestOptions(format, options),
-                        sink: exportSink,
-                        chunkSize: options.chunkSize ?? exportChunkSize,
-                        interPageDelayMs: exportInterPageDelayMs,
-                        fetchConcurrency: exportFetchConcurrency,
-                        maxClientRows: exportMaxClientRows,
-                        truncateXlsx: exportTruncateXlsx,
-                        excelWriter: exportExcelWriter,
-                        strictTotalCheck: options.strictTotalCheck ?? exportStrictTotalCheck,
-                        pollIntervalMs: exportPollIntervalMs,
-                        renameDownload: exportRenameDownload,
-                        progressEvery: exportProgressEvery,
-                        signal: controller.signal,
-                        // Only wire paged fetch when onFetchData exists — an always-present pager
-                        // shadowed the one-shot `onServerExport` → `{ data, total }` path.
-                        fetchPage: onFetchDataRef.current ? fetchPageForExport : undefined,
-                        onExportStream: onExportStreamRef.current,
-                        onServerExport: onServerExportRef.current,
-                        onExportPoll: onExportPollRef.current,
-                        onProgress: handleExportProgressInternal,
-                        onStateChange: (s) => handleExportStateChangeInternal({ ...s, mode, format, filename: fn }),
-                        onComplete: onExportCompleteRef.current,
-                        onError: onExportErrorRef.current,
-                    });
-                },
-            });
-        };
-
-        api.export = {
-            exportCSV: (options: DataTableExportApiOptions = {}) => runUnifiedExport('csv', options),
-            exportExcel: (options: DataTableExportApiOptions = {}) => runUnifiedExport('excel', options),
-            isExporting: () => exportControllerRef.current != null,
-            cancelExport: () => handleCancelExport(),
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        installDataApi(api, ctx);
+        installLayoutApi(api, ctx);
+        installQueryApi(api, ctx);
+        installColumnsApi(api, ctx);
+        installSelectionApi(api, ctx);
+        installExportApi(api, ctx);
+        installGroupingApi(api, ctx);
     }, [dataMode, exportChunkSize, exportFilename, exportSanitizeCSV, exportStrictTotalCheck, exportMode, exportSink, exportInterPageDelayMs, exportFetchConcurrency, exportMaxClientRows, exportTruncateXlsx, exportExcelWriter, exportPollIntervalMs, exportRenameDownload, exportProgressEvery, fetchData, handleCancelExport, handleColumnFilterChangeHandler, handleExportProgressInternal, handleExportStateChangeInternal, initialStateConfig, resetAllAndReload, runExportWithPolicy, triggerRefresh, tableTotalRow, getRowId, tableRef, uiRef, serverDataRef, dataRef, enablePagination]);
 
     const handleColumnReorder = useCallback(
@@ -1780,6 +1140,11 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         onSelectionChangeRef.current?.(ui.selectionState);
     }, [onSelectionChangeRef, ui.selectionState]);
 
+    // After every engine render (and after the install effect above), tell subscribers.
+    useEffect(() => {
+        listenersRef.current.forEach((listener) => listener());
+    });
+
     return {
         table,
         localeText,
@@ -1793,6 +1158,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             tableData,
             tableTotalRow: effectiveTotalRow,
             tableLoading,
+            fetchError,
             rows,
             topRows,
             bottomRows,
@@ -1800,6 +1166,8 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             fitToScreen,
             density: controlledDensity ?? ui.density,
             isTree: hasTree,
+            rowGroupingActive,
+            pivotActive,
             isExporting,
             exportPhase,
             exportProgress,

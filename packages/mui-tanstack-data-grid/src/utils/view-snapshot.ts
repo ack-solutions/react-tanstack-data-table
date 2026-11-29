@@ -39,6 +39,9 @@ export function buildViewSnapshot(state: Partial<TableState>, density?: DataTabl
         // Applied filters only — the pending staging buffer never belongs in a view.
         columnFilter: cf ? { filters: cf.filters ?? [], logic: cf.logic ?? 'AND', pendingFilters: [], pendingLogic: cf.logic ?? 'AND' } : cf,
         sorting: state.sorting ?? [],
+        // Only when something is grouped, so views saved before grouping existed don't read as changed.
+        ...(state.grouping?.length ? { grouping: state.grouping } : {}),
+        ...(state.pivot ? { pivot: state.pivot } : {}),
         ...(density !== undefined ? { density } : {}),
     };
 }

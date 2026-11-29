@@ -16,6 +16,157 @@ format: each release groups changes as **Added** (new features), **Changed** (be
 
 ---
 
+## [1.26.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/1.26.0) — 2026-11-29
+
+Backward compatible: no props, API methods or behaviours were removed. This release fixes the
+findings of the v1.25 code review
+([#9](https://github.com/ack-solutions/react-tanstack-data-table/issues/9),
+[#10](https://github.com/ack-solutions/react-tanstack-data-table/issues/10)) and adds the features
+planned after it
+([#12](https://github.com/ack-solutions/react-tanstack-data-table/issues/12)–[#15](https://github.com/ack-solutions/react-tanstack-data-table/issues/15)).
+
+**Highlights**
+- **[Row grouping](/features/row-grouping)** with subtotals, and **[pivoting](/features/pivoting)**.
+- **Standalone [Columns](/components/columns-panel) and [Filter](/components/filter-panel) panels** you
+  can place anywhere, plus `useGridApi(apiRef)` for your own.
+- **Faster:** unchanged rows no longer re-render (one checkbox click: 2,000 cell renders → 20).
+- **MUI 9 support**, and fixes for selection across pages, failed fetches, page range and client filters.
+
+:::warning[MUI 9 users: upgrade]
+On **MUI 9** several parts of the grid quietly stopped working, because MUI 9 removed props the grid passed:
+the search box icon, the date filters' labels, the row-actions and column ⋮ menus' accessible names, and
+the saved-views list layout (with a React warning for each). Fixed here; the grid now passes the right form
+for MUI 5, 6, 7 and 9.
+:::
+
+### Added
+- **[Row grouping](/features/row-grouping)** (`enableRowGrouping`, client data). Group by one or more
+  columns into collapsible group rows with a row count and per-column subtotals (a column's
+  `aggregation`; render them with `aggregatedCell`). Group from the column ⋮ menu (**Group by this
+  column**) or `apiRef.current.grouping` (`setGrouping`, `groupByColumn`, `ungroupColumn`,
+  `clearGrouping`, `getGrouping`, `expandAllGroups`). A group's checkbox selects its rows. Footer totals,
+  selection counts and export use the underlying rows. Group rows never reach your code (no row actions,
+  `onRowClick`, detail panel or editing). New: `initialState.grouping`, `onRowGroupingChange`, the
+  `'grouping'` reset action.
+- **[Pivoting](/features/pivoting)** (`enablePivoting`, client data). `initialState.pivot` /
+  `apiRef.current.pivot.setPivotModel({ rows, columns, values })` turns the rows into a summary table
+  (nested column headers, `sum` / `avg` / `min` / `max` / `count` measures) that sorts, filters, exports,
+  totals and groups like any table. `onPivotModelChange` reports changes. The transform is exported as
+  `buildPivot()`.
+- Grouping and the pivot are kept in [saved views](/features/saved-views), `saveLayout()` and
+  [persistence](/resources/state#4-persist-across-reloads). Views saved before this release still apply
+  (they clear any grouping or pivot).
+- **Standalone [Columns panel](/components/columns-panel) and [Filter panel](/components/filter-panel):**
+  `<GridColumnsPanel apiRef={apiRef} />` and `<GridFilterPanel apiRef={apiRef} />` put the toolbar's
+  panels anywhere (a sidebar, a drawer), in sync with the grid and the toolbar. Their roots are the
+  `columnsPanel` / `filterPanel` style-override slots.
+- **`useGridApi(apiRef)`** for your own components outside the grid: the grid's API, re-rendering after
+  every grid change. Underneath it, `apiRef.current.subscribe(listener)` (returns the unsubscribe).
+- `api.state.getLocaleText()` returns the resolved UI strings.
+- `onFetchError(error, meta)` prop, `slots.errorOverlay` (`{ error, onRetry }`), and
+  `styleOverrides.errorOverlay`.
+- **New locale keys** (English defaults built in; add them to a custom `localeText` to translate):
+  `selectRow`, `selectAllRows`, `selectGroup`, `loadError`, `loadErrorRetry`, `groupRowCount`,
+  `columnMenuGroupBy`, `columnMenuUngroup`, `filterRemove` (the filter rule's remove button had no
+  accessible name).
+- `styleOverrides.cellContent` for the wrapper around each cell's value.
+
+### Fixed
+- **Select all no longer drops rows picked on other pages.** In `selectMode="page"` the header checkbox
+  replaced the whole selection with the current page, and unticking it cleared every page. It now adds or
+  removes only the current page's rows, and the half-checked state reflects the current page.
+  `selectAll()` adds the page; `deselectAll()` and the bulk bar's **Clear** still clear everything.
+- **`isRowSelectable` no longer blocks rows on other pages.** `api.selection.selectRow(id)` was refused
+  for any row outside the current page.
+- **A failed `onFetchData` is handled.** It used to escape as an unhandled promise rejection, and an
+  empty grid just said "No rows". The grid now keeps the rows it has, calls the new `onFetchError`, and
+  with nothing to show renders a load-error overlay with a **Retry** button.
+- **`onRefreshData` is called** on refresh / reload (toolbar Refresh, `api.data.refresh()` /
+  `reload()`). It was declared and documented but never called.
+- **The page stays in range.** After rows are deleted or the total shrinks, a page past the end moves to
+  the last page instead of showing an empty one. `api.pagination.goToPage()` clamps its argument, and
+  `nextPage()` / `goToLastPage()` no longer use a stale row count after filtering.
+- **Client filters:**
+  - Number comparisons no longer treat empty cells as `0`: `< 5` and `= 0` used to match rows with no
+    value, and an empty value meant "0".
+  - Text filters no longer match empty cells as the word "null".
+  - Text `equals` / `notEquals` now ignore case (like `contains`) and match numbers typed into a text
+    column.
+  - Select filters match number and boolean cell values.
+- **Five old prop names work again:** `bulkActions`, `renderSubComponent`, `enableHover`, `enableStripes`
+  and `enableTableSizeControl` were accepted by the types but ignored. They now map to `renderBulkActions`,
+  `renderDetailPanel`, `hover`, `striped` and `enableDensitySelector`; the new name wins when both are set.
+- **Selection checkboxes have accessible names** ("Select row", "Select all rows"), via the new
+  `selectRow` / `selectAllRows` locale keys.
+- **MUI 9 support** (see the note above). MUI 6+ get `slotProps`; MUI 5 keeps the old props.
+- **A new `data` prop is no longer ignored after an edit.** In client mode the first `api.data` write —
+  including every inline-edit save — switched the grid to a private copy of the rows, so a refetched or
+  updated `data` prop never showed. A new `data` prop (compared row by row) now replaces that copy;
+  re-creating the same rows each render keeps local edits.
+- **`api.data.getRowData(id)` finds rows on other pages** (it searched only the current page).
+- **Type-checking with `skipLibCheck: false` works.** The grid's `toggleAllRowsSelected` declaration
+  clashed with TanStack's, an error in every app that type-checks its dependencies (TypeScript 5 and 7).
+  It now matches TanStack's `(value?: boolean) => void`, and `true` / `false` select / deselect.
+
+### Repository
+- **CI on every pull request** (`ci.yml`): lint, tests, the consumer type-check on TypeScript 5.8 and 7,
+  the test suite against MUI 5 / 6 / 7 / 9 with React 18 / 19, and the docs + demo builds.
+- **Releases run lint and tests before publishing**, publish with npm provenance, can switch to npm trusted
+  publishing (OIDC) with one repository variable, and use the version's changelog section as the GitHub
+  Release notes. The workflow file is renamed `relese.yml` → `release.yml`.
+- **Interaction tests**: the suite now clicks through a real DOM (happy-dom + Testing Library):
+  sorting, filtering, paging, selection, editing, menus, grouping, pivoting, the panels, and the
+  row re-render counts. 253 tests in all, run on every MUI version in CI.
+- **The engine is split up**: `useDataTable` keeps the state and pipeline; each `apiRef` namespace lives
+  in its own module (`core/api/*`), and the export runner and persistence writer are their own hooks.
+  `GridView`'s footer and cell helpers moved out the same way. No behaviour change.
+- Added `CONTRIBUTING.md` and `SECURITY.md`; the root README points to this package. Removed unrelated
+  files (`database.sqlite`, `docs/nest-auth/*`).
+
+### Performance
+- **Rows that didn't change don't re-render.** A row re-renders only when its own data, selection,
+  expansion, pinning or edit state changes, or something every row shows does (columns, layout, density,
+  locale, slots). Measured on 100 rows × 20 columns: ticking one checkbox went from 2,000 cell renders to
+  20 (about 3× faster), and resizing a column from 2,000 to 0. Event handlers always see the latest props.
+- Cells no longer build a fresh MUI `sx` style object on every render (it ran MUI's style system once per
+  cell); a static styled wrapper with data attributes renders the same output.
+- Row selection checks use a `Set` instead of scanning the selected ids for every row.
+- Client column filters look up each cell directly and stop at the first failing (AND) or matching (OR)
+  rule.
+- The row virtualizer no longer runs while pagination is on (the view never used it then).
+
+### Changed
+- **Peer ranges are exact:** `@mui/material` / `@mui/icons-material` `^5 || ^6 || ^7 || ^9` (there is no
+  MUI 8), `react` / `react-dom` `^18 || ^19`, `@emotion/*` `^11`. Added `engines.node >= 18`.
+- **Dependencies:** `@tanstack/react-virtual` `^3.14.28`, `dayjs` `^1.11.23`. TanStack Table stays on
+  v8 (`^8.21.3`); v9 is a separate major for the grid.
+- The package is now built in TypeScript **strict** mode against React's own types (before, React's types
+  weren't installed and every React import was `any`). The published `.d.ts` files are type-checked the
+  way an app sees them, on TypeScript 5.8 and 7.
+- Type declaration maps are no longer published: they pointed at source files that aren't in the package.
+- `slots.columnPinningControl` is marked deprecated: it was never rendered.
+- `ColumnInputProps` (the props of a column's `filterComponent`) is exported.
+- `apiRef.current` is set in a layout effect (it was a passive effect), so it is ready before any
+  component's `useEffect` runs, including components placed before the grid.
+
+### Docs
+- New pages: **Row grouping**, **Pivoting**, **Columns panel** and **Filter panel** (each with a live
+  demo), replacing the "coming soon" placeholders. Props: grouping, totals and pivoting props. Theming:
+  the full list of `styleOverrides` keys.
+- **Full `apiRef` reference**: every method's signature and description (120 methods, 20 namespaces),
+  and a new **Column options** page (19 options). Both are generated from the type definitions, and a test
+  fails when they go stale.
+- **Getting started**: don't install `@tanstack/react-table` yourself (an unversioned install now pulls
+  v9 next to the grid's v8); import `ColumnDef` from the grid. MUI support corrected to 5, 6, 7 and 9.
+- Theming: the remaining tokens (`--dt-header-height`, `--dt-cell-padding-y`, `--dt-resize-handle`, the
+  `--dt-z-*` layers). Props: all icon slots. Migration: the v1 names still work (deprecated);
+  `onColumnFiltersChange` → `onColumnFilterChange`.
+- Selection: page vs all select-all. Filtering: how values are matched. Overlays: load errors. Server
+  side: errors and page range. Virtualization: off while pagination is on. Migration: `export.toCsv()` →
+  `export.exportCSV()`.
+
+---
+
 ## [1.25.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/1.25.0) — 2026-10-26
 
 Backward compatible.

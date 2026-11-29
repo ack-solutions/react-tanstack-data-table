@@ -19,6 +19,8 @@ import ClearOutlined from '@mui/icons-material/ClearOutlined';
 import AlignHorizontalLeftOutlined from '@mui/icons-material/AlignHorizontalLeftOutlined';
 import AlignHorizontalRightOutlined from '@mui/icons-material/AlignHorizontalRightOutlined';
 import PushPinOutlined from '@mui/icons-material/PushPinOutlined';
+import AccountTreeOutlined from '@mui/icons-material/AccountTreeOutlined';
+import LayersClearOutlined from '@mui/icons-material/LayersClearOutlined';
 import FilterListOutlined from '@mui/icons-material/FilterListOutlined';
 import FilterAltOffOutlined from '@mui/icons-material/FilterAltOffOutlined';
 import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined';
@@ -32,6 +34,7 @@ import type { Column } from '@tanstack/react-table';
 import type { UseDataTableResult } from '../../core/use-data-table';
 import { isColumnFilterable } from '../../utils/column-helpers';
 import { useLocaleText } from '../../locale/locale-context';
+import { menuListProps } from '../../utils/mui-compat';
 
 export interface ColumnMenuProps<T> {
     column: Column<T, unknown>;
@@ -51,6 +54,8 @@ export interface ColumnMenuProps<T> {
      * `enableColumnFilter` AND no custom `slots.columnFilterControl`). Gates the "Filter" item.
      */
     enableColumnFilter?: boolean;
+    /** Row grouping is active (enabled + client data): shows Group by / Stop grouping. */
+    enableRowGrouping?: boolean;
     icon?: ComponentType<any>;
 }
 
@@ -61,6 +66,7 @@ export function ColumnMenu<T>({
     enableColumnPinning,
     enableColumnsPanel,
     enableColumnFilter,
+    enableRowGrouping,
     icon,
 }: ColumnMenuProps<T>): ReactElement | null {
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -75,13 +81,16 @@ export function ColumnMenu<T>({
     const pinned = column.getIsPinned(); // 'left' | 'right' | false
     const canFilter = !!enableColumnFilter && isColumnFilterable(column);
     const canManageColumns = !!enableColumnsPanel;
+    // Built-in columns (`_selection`, …) are never grouped.
+    const canGroup = !!enableRowGrouping && column.getCanGroup() && !column.id.startsWith('_');
+    const grouped = column.getIsGrouped();
     // APPLIED (not pending) filter → red dot + persistent kebab. getActiveColumnFilters is a
     // custom table method (guarded for safety); it reads state.columnFilter.filters.
     const hasColumnFilter = !!(engine.table as any).getActiveColumnFilters?.()?.some((f: any) => f.columnId === column.id);
 
     // Nothing actionable → render no kebab at all (keeps the header clean). `hasColumnFilter`
     // keeps the menu (and the dot + Clear filter) available even if `canFilter` is off.
-    if (!canSort && !canHide && !canPin && !canFilter && !hasColumnFilter && !canManageColumns) return null;
+    if (!canSort && !canHide && !canPin && !canFilter && !hasColumnFilter && !canManageColumns && !canGroup) return null;
 
     // Don't let the user hide the last visible data column (would blank the grid).
     const visibleDataCols = engine.table.getVisibleLeafColumns().filter((c) => !c.id.startsWith('_'));
@@ -172,6 +181,24 @@ export function ColumnMenu<T>({
         );
     }
 
+    // ── Grouping ─────────────────────────────────────────────────────────────
+    const groupGroup: ReactElement[] = [];
+    if (canGroup) {
+        groupGroup.push(
+            grouped ? (
+                <MenuItem key="ungroup" onClick={(e) => run(e, () => api.grouping.ungroupColumn(column.id))}>
+                    <ListItemIcon><LayersClearOutlined fontSize="small" /></ListItemIcon>
+                    <ListItemText>{locale.columnMenuUngroup}</ListItemText>
+                </MenuItem>
+            ) : (
+                <MenuItem key="group" onClick={(e) => run(e, () => api.grouping.groupByColumn(column.id))}>
+                    <ListItemIcon><AccountTreeOutlined fontSize="small" /></ListItemIcon>
+                    <ListItemText>{locale.columnMenuGroupBy}</ListItemText>
+                </MenuItem>
+            ),
+        );
+    }
+
     // ── Visibility group (below the divider) ────────────────────────────────
     const visGroup: ReactElement[] = [];
     if (canHide) {
@@ -192,7 +219,7 @@ export function ColumnMenu<T>({
     }
 
     // Flatten groups with a divider between each non-empty group (no leading/trailing/double).
-    const groups = [sortGroup, pinGroup, filterGroup, visGroup].filter((g) => g.length > 0);
+    const groups = [sortGroup, pinGroup, filterGroup, groupGroup, visGroup].filter((g) => g.length > 0);
     const items: ReactElement[] = [];
     groups.forEach((group, gi) => {
         if (gi > 0) items.push(<Divider key={`div-${gi}`} />);
@@ -241,10 +268,9 @@ export function ColumnMenu<T>({
                 open={!!anchor}
                 onClose={close}
                 onClick={(e) => e.stopPropagation()}
-                MenuListProps={{ 'aria-label': locale.columnMenuLabel, dense: true }}
                 // Cap height so a long menu scrolls instead of overflowing; fixed px avoids
                 // collapsing in a degenerate viewport.
-                slotProps={{ paper: { sx: { maxHeight: 360 } } }}
+                {...menuListProps({ 'aria-label': locale.columnMenuLabel, dense: true }, { paper: { sx: { maxHeight: 360 } } })}
                 anchorOrigin={{ vertical: 'bottom', horizontal: menuHoriz }}
                 transformOrigin={{ vertical: 'top', horizontal: menuHoriz }}
             >

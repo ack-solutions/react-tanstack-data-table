@@ -181,11 +181,14 @@ export function matchesCustomColumnFilters(
     const activeFilters = filters.filter((f) => f.columnId && f.operator);
     if (activeFilters.length === 0) return true;
 
-    const results = activeFilters.map((filter) => {
+    // Cells by column id (memoised per row by TanStack) — O(1) per rule instead of scanning
+    // every cell of every row for every rule.
+    const cellsById = typeof row._getAllCellsByColumnId === 'function' ? row._getAllCellsByColumnId() : null;
+    const test = (filter: ColumnFilterRule): boolean => {
         let columnValue: any;
         let columnType = filter.columnType || 'text';
         try {
-            const cell = row.getAllCells().find((c: any) => c.column.id === filter.columnId);
+            const cell = cellsById ? cellsById[filter.columnId] : row.getAllCells().find((c: any) => c.column.id === filter.columnId);
             if (cell) {
                 columnValue = cell.getValue();
                 if (!filter.columnType && cell.column.columnDef?.type) {
@@ -194,12 +197,13 @@ export function matchesCustomColumnFilters(
             }
         } catch (error) {
             console.warn(`Error getting value for column ${filter.columnId}:`, error);
-            columnValue = row.original?.[filter.columnId] || '';
+            columnValue = row.original?.[filter.columnId] ?? ''; // `??`: a value of 0 is kept
         }
         return evaluateFilterCondition(columnValue, filter.operator, filter.value, columnType);
-    });
+    };
 
-    return logic === 'AND' ? results.every(Boolean) : results.some(Boolean);
+    // Short-circuit: AND stops at the first miss, OR at the first hit.
+    return logic === 'AND' ? activeFilters.every(test) : activeFilters.some(test);
 }
 
 export const getCombinedFilteredRowModel = <TData,>() => {
@@ -234,6 +238,11 @@ export const getCombinedFilteredRowModel = <TData,>() => {
         return { rows: filteredRows, flatRows, rowsById };
     };
 };
+
+const isBlank = (v: any) => v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
+// Empty cells compare as '' (not the words "null" / "undefined").
+const asText = (v: any) => (v === null || v === undefined ? '' : String(v));
+const asNumber = (v: any) => (isBlank(v) ? NaN : Number(v));
 
 function evaluateFilterCondition(columnValue: any, operator: string, filterValue: any, type = 'text'): boolean {
     const toDay = (val: any) => {
@@ -286,32 +295,45 @@ function evaluateFilterCondition(columnValue: any, operator: string, filterValue
     }
 
     if (type === 'select') {
+        // Options are strings (`{ label, value: string }`), the cell may hold a number or
+        // boolean: compare both as strings so `1` matches option `'1'`.
         if (operator === 'in' || operator === 'notIn') {
             const values = Array.isArray(filterValue)
                 ? filterValue
                 : [filterValue].filter((v) => v !== undefined && v !== null && v !== '');
             if (values.length === 0) return operator === 'notIn';
-            return operator === 'in' ? values.includes(columnValue) : !values.includes(columnValue);
+            const hit = values.some((v: any) => asText(v) === asText(columnValue));
+            return operator === 'in' ? hit : !hit;
         }
         if (operator === 'equals' || operator === 'notEquals') {
-            return operator === 'equals' ? columnValue === filterValue : columnValue !== filterValue;
+            const same = asText(columnValue) === asText(filterValue);
+            return operator === 'equals' ? same : !same;
         }
     }
 
     if (type === 'number') {
         switch (operator) {
             case 'equals':
-                return Number(columnValue) === Number(filterValue);
             case 'notEquals':
-                return Number(columnValue) !== Number(filterValue);
             case 'greaterThan':
-                return Number(columnValue) > Number(filterValue);
             case 'greaterThanOrEqual':
-                return Number(columnValue) >= Number(filterValue);
             case 'lessThan':
-                return Number(columnValue) < Number(filterValue);
-            case 'lessThanOrEqual':
-                return Number(columnValue) <= Number(filterValue);
+            case 'lessThanOrEqual': {
+                // `Number(null)` / `Number('')` are 0, so empty cells used to match `= 0`, `< 5`, …
+                // and an empty filter value meant "0". Now: no usable filter value → the rule matches
+                // nothing (as `between` and date rules already do); an empty or non-numeric cell is
+                // never equal, smaller or larger — it only passes `notEquals`.
+                const target = asNumber(filterValue);
+                if (Number.isNaN(target)) return false;
+                const n = asNumber(columnValue);
+                if (Number.isNaN(n)) return operator === 'notEquals';
+                if (operator === 'equals') return n === target;
+                if (operator === 'notEquals') return n !== target;
+                if (operator === 'greaterThan') return n > target;
+                if (operator === 'greaterThanOrEqual') return n >= target;
+                if (operator === 'lessThan') return n < target;
+                return n <= target;
+            }
             case 'between': {
                 // Inclusive range; `{ from, to }`. Either bound may be omitted (open-ended).
                 // A blank/whitespace/unparseable bound is treated as absent — with no
@@ -332,19 +354,24 @@ function evaluateFilterCondition(columnValue: any, operator: string, filterValue
         }
     }
 
+    // Text operators: all case-insensitive, empty cells read as '' (they used to read as
+    // "null" / "undefined", so `contains "nu"` matched every empty cell). `equals` used strict
+    // `===`, so a number in a text column never equalled the typed value and `Admin` ≠ `admin`.
+    const text = asText(columnValue).toLowerCase();
+    const query = asText(filterValue).toLowerCase();
     switch (operator) {
         case 'contains':
-            return String(columnValue).toLowerCase().includes(String(filterValue).toLowerCase());
+            return text.includes(query);
         case 'notContains':
-            return !String(columnValue).toLowerCase().includes(String(filterValue).toLowerCase());
+            return !text.includes(query);
         case 'startsWith':
-            return String(columnValue).toLowerCase().startsWith(String(filterValue).toLowerCase());
+            return text.startsWith(query);
         case 'endsWith':
-            return String(columnValue).toLowerCase().endsWith(String(filterValue).toLowerCase());
+            return text.endsWith(query);
         case 'equals':
-            return columnValue === filterValue;
+            return text === query;
         case 'notEquals':
-            return columnValue !== filterValue;
+            return text !== query;
         case 'isEmpty':
             return columnValue === null || columnValue === undefined || columnValue === '';
         case 'isNotEmpty':

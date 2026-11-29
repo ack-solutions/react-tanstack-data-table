@@ -5,6 +5,7 @@ export * from './special-columns';
 export * from './logger';
 export * from './persistence';
 export * from './aggregation';
+export * from './pivot';
 export * from './clipboard';
 export * from './row-pin-action';
 export * from './row-edit-action';

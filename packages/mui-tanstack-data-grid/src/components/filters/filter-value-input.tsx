@@ -10,6 +10,7 @@ import type { ReactElement } from 'react';
 import { getColumnOptions, getColumnType, getCustomFilterComponent } from '../../utils/column-helpers';
 import type { ColumnFilterRule } from '../../types/filter.types';
 import { useLocaleText } from '../../locale/locale-context';
+import { textFieldInnerProps } from '../../utils/mui-compat';
 
 export interface FilterValueInputProps<T> {
     filter: ColumnFilterRule;
@@ -93,7 +94,7 @@ export function FilterValueInput<T>({ filter, column, onValueChange }: FilterVal
                     size="small"
                     type={isDate ? 'date' : 'number'}
                     label={locale.rangeFrom}
-                    InputLabelProps={isDate ? { shrink: true } : undefined}
+                    {...(isDate ? textFieldInnerProps({ inputLabel: { shrink: true } }) : {})}
                     value={fmt(v.from)}
                     onChange={(e) => set('from', e.target.value)}
                     fullWidth
@@ -102,7 +103,7 @@ export function FilterValueInput<T>({ filter, column, onValueChange }: FilterVal
                     size="small"
                     type={isDate ? 'date' : 'number'}
                     label={locale.rangeTo}
-                    InputLabelProps={isDate ? { shrink: true } : undefined}
+                    {...(isDate ? textFieldInnerProps({ inputLabel: { shrink: true } }) : {})}
                     value={fmt(v.to)}
                     onChange={(e) => set('to', e.target.value)}
                     fullWidth
@@ -117,7 +118,7 @@ export function FilterValueInput<T>({ filter, column, onValueChange }: FilterVal
                 size="small"
                 type="date"
                 label={locale.filterValue}
-                InputLabelProps={{ shrink: true }}
+                {...textFieldInnerProps({ inputLabel: { shrink: true } })}
                 value={filter.value ? String(filter.value).slice(0, 10) : ''}
                 onChange={(e) => onValueChange(e.target.value)}
                 sx={sx}

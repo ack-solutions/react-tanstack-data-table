@@ -41,7 +41,12 @@ declare module '@tanstack/react-table' {
 
 export interface SelectionInstance<TData extends RowData> {
     setSelectionState: (updater: Updater<SelectionState>) => void;
-    toggleAllRowsSelected: () => void;
+    /**
+     * The header checkbox: no argument toggles; `true` / `false` select / deselect. Same
+     * signature as TanStack's own, so the two declarations merge (a narrower one broke
+     * type-checking for apps with `skipLibCheck: false`).
+     */
+    toggleAllRowsSelected: (value?: boolean) => void;
     toggleRowSelected: (rowId: string) => void;
     selectRow: (rowId: string) => void;
     deselectRow: (rowId: string) => void;
@@ -49,12 +54,18 @@ export interface SelectionInstance<TData extends RowData> {
     deselectAll: () => void;
     getIsAllRowsSelected: () => boolean;
     getIsSomeRowsSelected: () => boolean;
+    /** Page mode: whether any row on the current page is selected (drives the header checkbox). */
+    getIsSomePageRowsSelected: () => boolean;
     getIsRowSelected: (rowId: string) => boolean;
     getSelectionState: () => SelectionState;
     getSelectedCount: () => number;
     getSelectedRows: () => Row<TData>[];
     getSelectedRowIds: () => string[];
     canSelectRow: (rowId: string) => boolean;
+    /** Select several rows at once (one state update). Respects `isRowSelectable`. */
+    selectRows: (rowIds: string[]) => void;
+    /** Deselect several rows at once (one state update). */
+    deselectRows: (rowIds: string[]) => void;
 }
 
 export const SelectionFeature: TableFeature<any> = {
@@ -70,12 +81,63 @@ export const SelectionFeature: TableFeature<any> = {
     } as SelectionOptions),
 
     createTable: <TData extends RowData>(table: Table<TData>): void => {
+        // Row grouping: group rows are never selected themselves — a group stands for its rows.
+        const isGrouping = () => ((table.getState() as any).grouping?.length ?? 0) > 0;
+        const leafRows = (rows: Row<TData>[]): Row<TData>[] => {
+            const out: Row<TData>[] = [];
+            for (const row of rows) {
+                if ((row as any).getIsGrouped?.()) out.push(...row.getLeafRows().filter((r) => !(r as any).getIsGrouped?.()));
+                else out.push(row);
+            }
+            return out;
+        };
+
         const getRowsForSelection = () => {
             if (table.options.manualPagination) {
                 return table.getRowModel().rows;
             }
+            // Grouped: every underlying row (the filtered rows before grouping), including those
+            // inside collapsed groups.
+            if (isGrouping()) return table.getFilteredRowModel().rows;
             return table.getPrePaginationRowModel?.().rows || table.getRowModel().rows;
         };
+
+        // Total rows for `selectMode="all"`: the underlying rows when grouped (group rows excluded).
+        const totalRowCount = () => (isGrouping() && !table.options.manualPagination ? getRowsForSelection().length : table.getRowCount());
+
+        // The rows "on this page": a visible group counts as all of its rows.
+        const getPageRows = () => leafRows(table.getPaginationRowModel?.()?.rows || table.getRowModel().rows);
+        const getSelectablePageIds = () => getPageRows().filter((row) => table.canSelectRow(row.id)).map((row) => row.id);
+
+        // `ids` is checked once per row per render, so look it up in a Set (rebuilt only when
+        // the ids array changes) instead of `Array.includes` — O(1) per row, not O(selected).
+        let idCache: { ids: string[] | null; set: Set<string> } = { ids: null, set: new Set() };
+        const getIdSet = (state: SelectionState): Set<string> => {
+            if (idCache.ids !== state.ids) idCache = { ids: state.ids, set: new Set(state.ids) };
+            return idCache.set;
+        };
+
+        // Add / remove a batch of ids without touching the rest of the selection.
+        const selectIds = (ids: string[]) =>
+            table.setSelectionState((old) => {
+                if (old.type === 'exclude') {
+                    const remove = new Set(ids);
+                    return { ...old, ids: old.ids.filter((id) => !remove.has(id)) };
+                }
+                const have = new Set(old.ids);
+                const add = ids.filter((id) => !have.has(id));
+                return add.length ? { ...old, ids: [...old.ids, ...add] } : old;
+            });
+        const deselectIds = (ids: string[]) =>
+            table.setSelectionState((old) => {
+                if (old.type === 'exclude') {
+                    const have = new Set(old.ids);
+                    const add = ids.filter((id) => !have.has(id));
+                    return add.length ? { ...old, ids: [...old.ids, ...add] } : old;
+                }
+                const remove = new Set(ids);
+                return { ...old, ids: old.ids.filter((id) => !remove.has(id)) };
+            });
 
         table.setSelectionState = (updater) => {
             if (!table.options.enableAdvanceSelection) return;
@@ -115,43 +177,51 @@ export const SelectionFeature: TableFeature<any> = {
         table.selectAll = () => {
             if (!table.options.enableAdvanceSelection) return;
             const selectMode = table.options.selectMode || 'page';
-            const currentRows = table.getPaginationRowModel?.()?.rows || table.getRowModel().rows;
             if (selectMode === 'all') {
                 table.setSelectionState((old) => ({ ...old, ids: [], type: 'exclude' }));
             } else {
-                const selectableRowIds = currentRows
-                    .filter((row) => table.canSelectRow(row.id))
-                    .map((row) => row.id);
-                table.setSelectionState((old) => ({ ...old, ids: selectableRowIds, type: 'include' }));
+                // Page mode: ADD this page's selectable rows. Rows picked on other pages stay
+                // selected (this used to replace the whole selection with the current page).
+                selectIds(getSelectablePageIds());
             }
         };
 
+        // Clears every selected row on every page (the bulk bar's "Clear").
         table.deselectAll = () => {
             if (!table.options.enableAdvanceSelection) return;
             table.setSelectionState((old) => ({ ...old, ids: [], type: 'include' }));
         };
 
-        table.toggleAllRowsSelected = () => {
+        // The header checkbox. In page mode it only adds/removes the current page's rows.
+        table.toggleAllRowsSelected = (value?: boolean) => {
             if (!table.options.enableAdvanceSelection) return;
-            if (table.getIsAllRowsSelected()) table.deselectAll();
+            const selectMode = table.options.selectMode || 'page';
+            // An explicit `value` selects (true) or deselects (false); none toggles.
+            const all = value === undefined ? table.getIsAllRowsSelected() : !value;
+            if (selectMode === 'all') {
+                if (all) table.deselectAll();
+                else table.selectAll();
+                return;
+            }
+            if (all) deselectIds(getSelectablePageIds());
             else table.selectAll();
         };
 
         table.getIsRowSelected = (rowId: string) => {
             const state = table.getSelectionState();
-            return state.type === 'exclude' ? !state.ids.includes(rowId) : state.ids.includes(rowId);
+            const has = getIdSet(state).has(rowId);
+            return state.type === 'exclude' ? !has : has;
         };
 
         table.getIsAllRowsSelected = () => {
             const state = table.getSelectionState();
             const selectMode = table.options.selectMode || 'page';
             if (selectMode === 'all') {
-                const totalCount = table.getRowCount();
+                const totalCount = totalRowCount();
                 if (totalCount === 0) return false;
                 return state.type === 'exclude' ? state.ids.length === 0 : state.ids.length === totalCount;
             }
-            const currentPageRows = table.getPaginationRowModel?.()?.rows || table.getRowModel().rows;
-            const selectableRows = currentPageRows.filter((row) => table.canSelectRow(row.id));
+            const selectableRows = getPageRows().filter((row) => table.canSelectRow(row.id));
             if (selectableRows.length === 0) return false;
             return selectableRows.every((row) => table.getIsRowSelected(row.id));
         };
@@ -160,11 +230,22 @@ export const SelectionFeature: TableFeature<any> = {
             const state = table.getSelectionState();
             const selectMode = table.options.selectMode || 'page';
             if (selectMode === 'all' && state.type === 'exclude') {
-                const totalCount = table.getRowCount();
+                const totalCount = totalRowCount();
                 return totalCount > 0 && state.ids.length < totalCount;
             }
             return state.ids.length > 0;
         };
+
+        table.selectRows = (rowIds) => {
+            if (!table.options.enableAdvanceSelection) return;
+            selectIds(rowIds.filter((id) => table.canSelectRow(id)));
+        };
+        table.deselectRows = (rowIds) => {
+            if (!table.options.enableAdvanceSelection) return;
+            deselectIds(rowIds);
+        };
+
+        table.getIsSomePageRowsSelected = () => getPageRows().some((row) => table.getIsRowSelected(row.id));
 
         table.getSelectionState = () =>
             table.getState().selectionState || { ids: [], type: 'include', selectMode: 'page' };
@@ -173,7 +254,7 @@ export const SelectionFeature: TableFeature<any> = {
             const state = table.getSelectionState();
             const selectMode = table.options.selectMode || 'page';
             if (selectMode === 'all' && state.type === 'exclude') {
-                const totalCount = table.getRowCount();
+                const totalCount = totalRowCount();
                 return Math.max(0, totalCount - state.ids.length);
             }
             return state.ids.length;
@@ -187,15 +268,18 @@ export const SelectionFeature: TableFeature<any> = {
 
         table.getSelectedRows = () => {
             const state = table.getSelectionState();
+            const ids = getIdSet(state);
             const allRows = getRowsForSelection();
             return state.type === 'exclude'
-                ? allRows.filter((row) => !state.ids.includes(row.id))
-                : allRows.filter((row) => state.ids.includes(row.id));
+                ? allRows.filter((row) => !ids.has(row.id))
+                : allRows.filter((row) => ids.has(row.id));
         };
 
         table.canSelectRow = (rowId: string) => {
             if (!table.options.isRowSelectable) return true;
-            const row = table.getRowModel().rows.find((r) => r.id === rowId);
+            // Look the row up across ALL loaded rows (by id, O(1)). This used to search only the
+            // current page, so `api.selection.selectRow(id)` refused rows on other pages.
+            const row = table.getCoreRowModel().rowsById[rowId] ?? table.getRowModel().rowsById?.[rowId];
             if (!row) return false;
             return table.options.isRowSelectable({ row: row.original, id: rowId });
         };

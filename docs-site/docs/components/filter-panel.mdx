@@ -3,40 +3,52 @@ title: Filter Panel
 sidebar_label: Filter Panel
 ---
 
+import LiveDemo from '@site/src/demo/LiveDemo';
+import { FilterPanelDemo } from '@site/src/demo/demos';
+
 # Filter Panel
 
-:::info[Coming soon]
-A **standalone, embeddable Filter Panel** component — the column-filter rule builder as a component you can
-mount **outside** the grid — is on the roadmap. The rule builder already ships **inside the toolbar** today.
-:::
+The toolbar's **Filter** rule builder (column, operator, value, AND / OR, Apply) is also a standalone
+component, `<GridFilterPanel>`. Put it in a sidebar, a drawer or above the grid. It edits the grid's own
+filter state through `apiRef`, so the toolbar's Filter button and badge show the same rules.
 
-## Available today
-
-Turn on column filtering and the grid renders a **Filter** button in the [toolbar](/features/toolbar) that
-opens a rule builder (field · operator · value) with an active-count badge:
+<LiveDemo>{() => <FilterPanelDemo />}</LiveDemo>
 
 ```tsx
-<DataTable
-  columns={columns}
-  data={rows}
-  enableColumnFilter    // rule-builder popover in the toolbar
-  enableGlobalFilter    // + collapsible quick search
-  filterMode="client"   // or "server" — see Server-side data
-/>
+import { useRef } from 'react';
+import { DataTable, GridFilterPanel, type DataTableApi } from '@ackplus/mui-tanstack-data-grid';
+
+function UsersPage() {
+  const apiRef = useRef<DataTableApi<User> | null>(null);
+  return (
+    <>
+      <GridFilterPanel apiRef={apiRef} />
+      <DataTable apiRef={apiRef} columns={columns} data={rows} enableColumnFilter />
+    </>
+  );
+}
 ```
 
-See **[Filtering](/features/filtering)** for operators and per-type controls, and
-**[Quick Filter](/components/quick-filter)** for the global search box.
+## How it behaves
 
-Drive filters imperatively through [`apiRef`](/api/api-ref) —
-`apiRef.current.filtering.addColumnFilter('status', 'equals', 'active')`,
-`apiRef.current.filtering.clearAllFilters()` — so a custom panel against the public API is possible today.
+- **Needs `enableColumnFilter` on the grid.** Without it the panel renders nothing.
+- **Pending, then Apply.** Rules are drafts until **Apply**, the same as in the toolbar. **Clear all**
+  removes the applied filters. Both call `onDone`, so a drawer can close itself.
+- **Client or server.** It changes the grid's filter state, so `filterMode="server"` works as usual: your
+  `onFetchData` gets the applied filters. See [Filtering](/features/filtering) for operators and value inputs.
+- **Anywhere in the tree**, before or after the grid, and fine if the grid mounts later.
+- **Themeable.** The root is the `filterPanel` slot:
+  `components.MuiTanstackDataGrid.styleOverrides.filterPanel`.
 
-## What the standalone component will add
+## Props
 
-```tsx
-// Planned API (subject to change)
-import { FilterPanel } from '@ackplus/mui-tanstack-data-grid';
+| Prop | Type | Description |
+| --- | --- | --- |
+| `apiRef` | `RefObject<DataTableApi \| null>` | The `apiRef` you pass to `<DataTable>`. Required. |
+| `heading` | `string` | The title. Default: `localeText.filterTitle`. |
+| `onDone` | `() => void` | Called after Apply and Clear all. |
+| `addFilterIcon`, `removeFilterIcon` | `ComponentType` | Replace the icons. |
+| `className`, `sx` | | Style the root. |
 
-<FilterPanel apiRef={apiRef} />   // mount in a drawer / sidebar, driven by apiRef
-```
+To build a filter UI of your own, use [`useGridApi(apiRef)`](/components/columns-panel#building-your-own)
+with the [`filtering` API](/api/api-ref).

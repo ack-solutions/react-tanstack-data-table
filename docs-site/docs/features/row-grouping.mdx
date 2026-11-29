@@ -3,41 +3,82 @@ title: Row grouping
 sidebar_label: Row grouping
 ---
 
+import LiveDemo from '@site/src/demo/LiveDemo';
+import { RowGroupingDemo } from '@site/src/demo/demos';
+
 # Row grouping
 
-:::info[Coming soon]
-Interactive **client-side row grouping** — group by one or more columns at runtime, with collapsible
-group headers and per-group subtotals — is on the roadmap and **not yet available**. This page describes
-the planned API and what you can use in the meantime.
-:::
+Group rows by one or more columns into collapsible group rows. Each group row shows the value, the number
+of rows in it, and a **subtotal** for every column that has an [`aggregation`](/features/aggregation).
 
-## What it will do
-
-Group rows by a column's value into collapsible bands, each with an aggregated summary row:
+<LiveDemo>{() => <RowGroupingDemo />}</LiveDemo>
 
 ```tsx
-// Planned API (subject to change)
+const columns = [
+  { accessorKey: 'region', header: 'Region' },
+  { accessorKey: 'quarter', header: 'Quarter' },
+  { accessorKey: 'amount', header: 'Amount', type: 'number', aggregation: 'sum' }, // group subtotal
+];
+
 <DataTable
   columns={columns}
-  data={rows}
+  data={deals}
   enableRowGrouping
-  initialState={{ grouping: ['country', 'city'] }}
+  initialState={{ grouping: ['region', 'quarter'] }} // outermost first
 />
 ```
 
-- Drag a column to a **“group by”** drop zone, or set `grouping` in state.
-- Collapsible **group headers** with a count and per-column [aggregation](/features/aggregation) subtotals.
-- Works with sorting, filtering, selection, and pagination.
+## Grouping from the UI and the API
 
-## Available today
+- **Column ⋮ menu:** **Group by this column** adds the column as the innermost level; **Stop grouping by
+  this column** removes it.
+- **`apiRef`:**
 
-You don't have to wait to ship grouped data:
+```ts
+apiRef.current.grouping.setGrouping(['region']);   // replace
+apiRef.current.grouping.groupByColumn('quarter');  // add a level
+apiRef.current.grouping.ungroupColumn('region');   // remove a level
+apiRef.current.grouping.clearGrouping();
+apiRef.current.grouping.expandAllGroups(true);     // open / close every group
+```
 
-| Need | Use today |
-| --- | --- |
-| Hierarchical / pre-grouped data | **[Tree data](/features/tree-data)** — supply `getSubRows` and the grid renders an expandable tree with depth indentation. |
-| Group **totals** | **[Aggregation](/features/aggregation)** — a sticky footer summary row with per-column totals over the filtered rows. |
-| Group on the server | Return already-grouped rows from **[`onFetchData`](/features/server-side)** and render them as tree data. |
+`onRowGroupingChange(grouping)` reports every change. The grouping is saved in
+[saved views](/features/saved-views) and [persistence](/resources/state#4-persist-across-reloads), and reset by **Reset
+layout** when you add `'grouping'` to `resetActions`.
 
-If you group on your backend and hand the grid a parent/child shape, **Tree data** covers most grouping
-use cases now. Native in-grid grouping will layer on top of the same engine.
+## How it behaves
+
+- **Grouped columns move to the start** of the grid, right after the checkbox column. Group rows show
+  their value there; data rows leave those cells empty, since the group row above already says the
+  value. Ungrouping restores your column order.
+- **Only columns with an `aggregation` get a subtotal.** Other columns stay empty on group rows, numbers
+  included.
+- **Subtotals** use the same math as the [footer totals](/features/aggregation): empty and non-numeric
+  values are skipped. Format them with a column's `aggregatedCell` renderer. Without one, the value is
+  shown with thousands separators.
+- **A group row is not a record.** TanStack lends a group row its first child's data, so the grid never
+  passes group rows to your code: they get no row actions, no `onRowClick`, no detail panel, and can't be
+  edited. Other cells on a group row stay empty.
+- **Selection:** a group's checkbox selects every row in it (half-checked when some are). The header
+  checkbox selects the rows in every visible group. Group rows themselves are never in the selection.
+- **Sorting, filtering, pagination** keep working: filtering happens before grouping, and pages count
+  the visible rows (group rows and the rows of open groups).
+- **Footer totals** count the underlying rows, not the group rows.
+- **Export** writes the data rows (flat), not group rows.
+
+:::note[Client data only]
+Grouping is ignored for server data (`dataMode="server"` or server pagination): the grid holds one page of
+rows, so groups and subtotals would only cover that page. Group on your backend and return
+[tree data](/features/tree-data) instead.
+:::
+
+## Props
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `enableRowGrouping` | `boolean` | Turn grouping on (client data). |
+| `initialState.grouping` | `string[]` | The grouped column ids, outermost first. |
+| `onRowGroupingChange` | `(grouping: string[]) => void` | The grouping changed. |
+| column `aggregation` | `'sum' \| 'avg' \| 'min' \| 'max' \| 'count' \| (rows) => any` | The group subtotal (and footer total). |
+| column `aggregatedCell` | `(ctx) => ReactNode` | Render a group row's subtotal yourself. |
+| column `enableGrouping` | `boolean` | `false` hides "Group by" for that column. |

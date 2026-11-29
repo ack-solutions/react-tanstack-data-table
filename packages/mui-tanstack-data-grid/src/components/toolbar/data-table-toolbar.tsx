@@ -47,6 +47,7 @@ import { ColumnFilterControl } from './column-filter-control';
 import { ColumnsPanel } from './columns-panel';
 import { ViewsControl } from './views-control';
 import { useLocaleText } from '../../locale/locale-context';
+import { textFieldInnerProps } from '../../utils/mui-compat';
 
 export interface DataTableToolbarProps<T> {
     engine: UseDataTableResult<T>;
@@ -123,20 +124,22 @@ function ToolbarSearch(props: {
                     onBlur={() => { if (!hasText) setOpen(false); }}
                     placeholder={placeholder}
                     sx={{ width: 240, '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
-                    InputProps={{
-                        startAdornment: (
-                            <InputAdornment position="start">
-                                <SearchIcon fontSize="small" />
-                            </InputAdornment>
-                        ),
-                        endAdornment: hasText ? (
-                            <InputAdornment position="end">
-                                <IconButton size="small" edge="end" aria-label={locale.clearSearch} onClick={() => { onChange(''); setOpen(false); }}>
-                                    <ClearIcon fontSize="small" />
-                                </IconButton>
-                            </InputAdornment>
-                        ) : null,
-                    }}
+                    {...textFieldInnerProps({
+                        input: {
+                            startAdornment: (
+                                <InputAdornment position="start">
+                                    <SearchIcon fontSize="small" />
+                                </InputAdornment>
+                            ),
+                            endAdornment: hasText ? (
+                                <InputAdornment position="end">
+                                    <IconButton size="small" edge="end" aria-label={locale.clearSearch} onClick={() => { onChange(''); setOpen(false); }}>
+                                        <ClearIcon fontSize="small" />
+                                    </IconButton>
+                                </InputAdornment>
+                            ) : null,
+                        },
+                    })}
                 />
             </Collapse>
         </Box>

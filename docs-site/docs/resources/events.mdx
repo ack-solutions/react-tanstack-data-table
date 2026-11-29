@@ -57,7 +57,8 @@ Used in [server mode](/features/server-side):
 | Event | Signature | Fires when |
 | --- | --- | --- |
 | `onFetchData` | `(filters, meta?) => Promise<{ data, total }>` | The grid needs a page (sort / filter / page changed). |
-| `onRefreshData` | `(context) => void \| Promise<void>` | The toolbar **Refresh** button is pressed. |
+| `onRefreshData` | `(context) => void \| Promise<void>` | The data is refreshed or reloaded: the toolbar **Refresh** button, `api.data.refresh()` / `reload()`. Use it to refetch data the grid doesn't load itself. |
+| `onFetchError` | `(error, meta?) => void` | `onFetchData` or `onRefreshData` rejected. |
 | `onDataStateChange` | `(state: Partial<TableState>) => void` | Any data-affecting state changes (one aggregate hook). |
 | `onFetchStateChange` | `(filters, options?) => void` | The fetch parameters change (before the fetch). |
 

@@ -1,6 +1,8 @@
 import type { Column, ColumnDef } from '@tanstack/react-table';
 import dayjs from 'dayjs';
 
+import { toGroupAggregationFn } from './aggregation';
+
 export type ColumnType = 'text' | 'number' | 'date' | 'boolean' | 'select' | 'actions';
 
 /**
@@ -47,6 +49,9 @@ export function makeTypeCellFormatter(def: any): (value: any) => any {
 export function normalizeUserColumn<T>(col: ColumnDef<T, any>): ColumnDef<T, any> {
     const def: any = { ...col };
     if (Array.isArray(def.columns)) def.columns = def.columns.map((c: any) => normalizeUserColumn(c));
+
+    // Row grouping: a column's `aggregation` also gives its group-row subtotal.
+    if (def.aggregation && def.aggregationFn == null) def.aggregationFn = toGroupAggregationFn(def.aggregation);
 
     if (typeof def.valueGetter === 'function' && def.accessorKey == null && def.accessorFn == null) {
         const vg = def.valueGetter;

@@ -46,6 +46,12 @@ The grid below is the same one, rendered under that theme:
 
 <LiveDemo>{() => <ThemingDemo />}</LiveDemo>
 
+`styleOverrides` takes one key per part of the grid: `root`, `toolbar`, `bulkActionsToolbar`, `scroller`,
+`grid`, `header`, `headerRow`, `headerCell`, `body`, `row`, `cell`, `cellContent`, `listItem`,
+`pinnedTopBand`, `pinnedBottomBand`, `detailPanel`, `footerRow`, `footer`, `pagination`, `loadingOverlay`,
+`noRowsOverlay` and `errorOverlay`, plus `columnsPanel` and `filterPanel` for the standalone
+[Columns](/components/columns-panel) and [Filter](/components/filter-panel) panels.
+
 ## 3. Design tokens (CSS variables)
 
 Every visual is a `--dt-*` CSS variable whose default derives from your MUI theme. Override a token only
@@ -64,7 +70,9 @@ rounded corners — so you don't need to wrap it in your own `<Paper>`. Drop the
 | `--dt-row-bg-selected` | `palette.action.selected` |
 | `--dt-bulkbar-bg` / `--dt-bulkbar-fg` | `palette.primary.main` / `palette.primary.contrastText` (the selection bar) |
 | `--dt-row-bg-stripe` | subtle tint (used when `striped`) |
-| `--dt-row-height`, `--dt-cell-padding-x/y` | density preset |
+| `--dt-row-height`, `--dt-header-height`, `--dt-cell-padding-x`, `--dt-cell-padding-y` | density preset |
+| `--dt-resize-handle` | `palette.primary.main` (resize handle, focus ring, drop target, editing ring) |
+| `--dt-z-header` / `--dt-z-pinned` / `--dt-z-row-pinned` | `3` / `2` / `4` — stacking of the sticky header, pinned columns, and pinned row bands |
 | `--dt-font-size` | density preset |
 | `--dt-radius` | `theme.shape.borderRadius` (floored at 8px) |
 | `--dt-pinned-bg` / `--dt-pinned-shadow` | `palette.background.paper` / a soft black — pinned columns ([styling](/features/pinning#edge-shadow--styling)) |

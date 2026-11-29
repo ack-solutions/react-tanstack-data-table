@@ -1,5 +1,13 @@
 # React TanStack Data Table
 
+> [!IMPORTANT]
+> **`@ackplus/react-tanstack-data-table` (this README) is deprecated.** Its successor is
+> **[`@ackplus/mui-tanstack-data-grid`](packages/mui-tanstack-data-grid)**, rebuilt in the same repo:
+> [docs](https://ack-solutions.github.io/react-tanstack-data-table/docs/) ·
+> [migration guide](https://ack-solutions.github.io/react-tanstack-data-table/docs/migration) ·
+> [npm](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid).
+> To work on the repo, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 A powerful, feature-rich, and highly customizable React data table component built with Material-UI (MUI) and TanStack Table. Perfect for building modern data-intensive applications with advanced table functionality.
 
 ## 🚀 Live Demo

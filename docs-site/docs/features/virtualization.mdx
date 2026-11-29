@@ -44,12 +44,12 @@ they measure.
 | Hundreds of client rows | Optional — the grid is fine without it. |
 | Thousands+ of client rows | **Enable it** with a bounded height. |
 | Server pagination | Not needed — you only hold one page in memory ([Server-side data](/features/server-side)). |
+| `enablePagination` | Virtualization is off while pagination is on — a page is already a bounded set of rows. Use one or the other. |
 | Uniform row height | Add `rowHeight` for the steadiest scrolling. |
 
 :::note[What's virtualized]
-Only **rows** are virtualized. Column virtualization (windowing very wide grids horizontally) is
-[coming soon](/features/row-grouping). Pinned rows and columns, sorting, filtering, selection, and list
-view all work with virtualization on.
+Only **rows** are virtualized; columns are always all rendered. Pinned rows and columns, sorting,
+filtering, selection, and list view all work with virtualization on.
 :::
 
 ## Interaction with other features
