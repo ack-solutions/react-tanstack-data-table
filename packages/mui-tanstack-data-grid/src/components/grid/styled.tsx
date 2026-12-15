@@ -12,6 +12,61 @@ import type { SxProps, Theme } from '@mui/material/styles';
 import type { ForwardRefExoticComponent, HTMLAttributes, RefAttributes } from 'react';
 
 import { DT_VARS } from '../../theme/tokens';
+import { resolveDataTableTokens, resolveDensityTokens } from '../../theme/use-data-table-tokens';
+import { focusRingColor } from '../../theme/palette';
+
+// `palette.tanstackDataGrid` key → the token it sets.
+const PALETTE_TOKENS = {
+    headerBg: DT_VARS.headerBg,
+    headerColor: DT_VARS.headerColor,
+    borderColor: DT_VARS.borderColor,
+    pinnedBg: DT_VARS.pinnedBg,
+    rowHoverBg: DT_VARS.rowBgHover,
+    selectedBg: DT_VARS.rowBgSelected,
+    stripeBg: DT_VARS.rowBgStripe,
+    focusRing: DT_VARS.focusRing,
+} as const;
+
+/**
+ * The variant blocks of GridRoot. Every colour comes from the theme palette (CSS variables
+ * under `cssVariables`), mixed with the paper colour so a tint stays OPAQUE: the header and
+ * the bulk bar are sticky / overlay content, and a translucent tint would let rows show
+ * through. Text on a tint uses `primary.dark` (light scheme) / `primary.light` mixed half-way
+ * to `text.primary` (dark scheme), which keeps every MUI preset colour above 5:1 (WCAG AA).
+ */
+function variantBlocks(theme: Theme): Record<string, any> {
+    const p: any = (theme.vars ?? theme).palette;
+    const tint = (percent: number) => `color-mix(in srgb, ${p.primary.main} ${percent}%, ${p.background.paper})`;
+    // Dark scheme text on a tint: primary.light alone is too dim for dark primaries (purple
+    // gave 3.3:1); half-way to text.primary keeps the hue and stays above 5:1 (WCAG AA).
+    const darkTintText = `color-mix(in srgb, ${p.primary.light} 50%, ${p.text.primary})`;
+    const dark = (styles: Record<string, string>) =>
+        typeof theme.applyStyles === 'function' ? theme.applyStyles('dark', styles) : (theme.palette.mode === 'dark' ? styles : {});
+    // Spread so a dark block may replace the light values (the classic-theme form merges in place).
+    const scheme = (light: Record<string, string>, darkStyles: Record<string, string>) => ({ ...{ ...light }, ...dark(darkStyles) });
+    return {
+        '*:where(&[data-header-variant="plain"])': {
+            [DT_VARS.headerBg]: p.background.paper,
+            [DT_VARS.headerBorder]: `2px solid ${p.text.primary}`,
+        },
+        '*:where(&[data-header-variant="tinted"])': scheme(
+            { [DT_VARS.headerBg]: tint(8), [DT_VARS.headerColor]: p.primary.dark },
+            { [DT_VARS.headerBg]: tint(16), [DT_VARS.headerColor]: darkTintText },
+        ),
+        '*:where(&[data-selection-variant="tint"])': scheme(
+            { [DT_VARS.rowBgSelected]: tint(8) },
+            { [DT_VARS.rowBgSelected]: tint(16) },
+        ),
+        '*:where(&[data-bulkbar-variant="soft"])': scheme(
+            { [DT_VARS.bulkBarBg]: tint(12), [DT_VARS.bulkBarFg]: p.primary.dark },
+            { [DT_VARS.bulkBarBg]: tint(24), [DT_VARS.bulkBarFg]: darkTintText },
+        ),
+        '*:where(&[data-bulkbar-variant="neutral"])': scheme(
+            { [DT_VARS.bulkBarBg]: p.grey[900], [DT_VARS.bulkBarFg]: p.common.white },
+            { [DT_VARS.bulkBarBg]: p.grey[100], [DT_VARS.bulkBarFg]: p.grey[900] },
+        ),
+    };
+}
 
 type DivSlot = ForwardRefExoticComponent<
     HTMLAttributes<HTMLDivElement> & { sx?: SxProps<Theme> } & RefAttributes<HTMLDivElement>
@@ -26,12 +81,55 @@ export const GridRoot = styled('div', { name: 'MuiTanstackDataGrid', slot: 'Root
     // follows dark mode under MUI `cssVariables: true` + `colorSchemes` (where
     // `palette.mode` no longer reflects the active scheme). Overridable via
     // `palette.tanstackDataGrid.*` or the `--dt-*` variables.
+    const darkSchemePalette = (theme as { colorSchemes?: { dark?: { palette?: Theme['palette'] } } }).colorSchemes?.dark?.palette;
     const darkTokens = {
         [DT_VARS.headerBg]: p.grey[900],
         [DT_VARS.rowBgStripe]: 'rgba(255,255,255,0.03)',
         [DT_VARS.pinnedShadow]: 'rgba(0,0,0,0.5)',
+        // The dark scheme's own focus ring (under colorSchemes the light palette is the base).
+        ...(darkSchemePalette ? { [DT_VARS.focusRing]: focusRingColor(darkSchemePalette) } : {}),
     };
+    // Every token default lives HERE, as CSS, never inline: an inline custom property beats
+    // every stylesheet rule, which made `styleOverrides.root`, `sx` and the theme unable to
+    // change a token. The defaults sit in ZERO-specificity blocks (`*:where(&…)`; a bare `:where(…)` key would be attached to the class as a pseudo-class and regain its weight), so ANY
+    // override wins over them whatever its position: emotion hoists every plain declaration
+    // (base styles, `styleOverrides.root`, `sx`) into the first rule, before nested blocks, so
+    // equal-weight blocks would otherwise beat an override by source order. Among
+    // themselves the blocks apply in order: base (standard density) → light / dark scheme →
+    // other densities → variants → `palette.tanstackDataGrid`.
+    // A per-density override is written `'&[data-density="compact"]': { … }`.
+    const baseTokens = resolveDataTableTokens(theme, 'standard');
+    const userPal = (theme.palette as unknown as { tanstackDataGrid?: Partial<Record<keyof typeof PALETTE_TOKENS, string>> }).tanstackDataGrid ?? {};
+    const userPalTokens: Record<string, string> = {};
+    for (const [key, token] of Object.entries(PALETTE_TOKENS)) {
+        const value = userPal[key as keyof typeof PALETTE_TOKENS];
+        if (value !== undefined) userPalTokens[token] = value;
+    }
     return {
+        '*:where(&)': {
+            ...baseTokens,
+            // Light defaults (spread, so the dark ones below may replace them).
+            ...{
+                [DT_VARS.headerBg]: p.grey[50],
+                [DT_VARS.rowBgStripe]: 'rgba(0,0,0,0.02)',
+                [DT_VARS.pinnedShadow]: 'rgba(0,0,0,0.18)',
+            },
+            // Dark scheme: a nested `… :where(&)` rule under CSS variables, else merged here.
+            ...(typeof theme.applyStyles === 'function'
+                ? theme.applyStyles('dark', darkTokens)
+                : p.mode === 'dark'
+                    ? darkTokens
+                    : {}),
+        },
+        '*:where(&[data-density="compact"])': resolveDensityTokens(theme, 'compact'),
+        '*:where(&[data-density="comfortable"])': resolveDensityTokens(theme, 'comfortable'),
+        // Section variants (`variants` prop → data-*-variant attributes). Tokens only, so slots
+        // keep working with every variant and any token override still wins. `subtle` header,
+        // `neutral` selection and `solid` bulk bar are the base values above (the 2.0 look).
+        ...variantBlocks(theme),
+        // `palette.tanstackDataGrid.*` is the app's explicit choice: it wins over the scheme
+        // defaults and the variants (but not over styleOverrides / sx / inline).
+        ...(Object.keys(userPalTokens).length ? { '*:where(&[data-density])': userPalTokens } : {}),
         position: 'relative',
         // Flex column so the scroller can fill a fixed/`100%` height while the
         // toolbar and footer keep their size — header pins to the top, footer to
@@ -46,17 +144,6 @@ export const GridRoot = styled('div', { name: 'MuiTanstackDataGrid', slot: 'Root
         border: '1px solid var(--dt-border-color)',
         borderRadius: 'var(--dt-radius)',
         overflow: 'hidden',
-        // Light defaults, then the dark-scheme overrides (spread so they win in dark mode).
-        ...{
-            [DT_VARS.headerBg]: p.grey[50],
-            [DT_VARS.rowBgStripe]: 'rgba(0,0,0,0.02)',
-            [DT_VARS.pinnedShadow]: 'rgba(0,0,0,0.18)',
-        },
-        ...(typeof theme.applyStyles === 'function'
-            ? theme.applyStyles('dark', darkTokens)
-            : p.mode === 'dark'
-                ? darkTokens
-                : {}),
 
         // ── Pinned columns (visuals only; sticky + offsets are inline in GridView) ──
         // Plain CSS keyed off the cells' data attributes, so a theme restyles it via
@@ -138,7 +225,7 @@ export const GridHeaderRow = styled('div', { name: 'MuiTanstackDataGrid', slot: 
     display: 'flex',
     minHeight: 'var(--dt-header-height)',
     background: 'var(--dt-header-bg)',
-    borderBottom: '1px solid var(--dt-border-color)',
+    borderBottom: 'var(--dt-header-border)',
 }) as unknown as DivSlot;
 
 export const GridHeaderCell = styled('div', { name: 'MuiTanstackDataGrid', slot: 'HeaderCell' })(({ theme }) => ({
@@ -150,13 +237,15 @@ export const GridHeaderCell = styled('div', { name: 'MuiTanstackDataGrid', slot:
     display: 'flex',
     alignItems: 'center',
     position: 'relative',
-    // Matches the body cell so header + data align; headerHeight is only a min floor.
-    paddingBlock: 'var(--dt-cell-padding-y)',
+    // Horizontal padding matches the body cell so header + data align. Vertical padding is
+    // the header's own (smaller), so the header can be shorter than a row; headerHeight is a
+    // min floor and a wrapped label still gets breathing room.
+    paddingBlock: 'var(--dt-header-padding-y)',
     paddingInline: 'var(--dt-cell-padding-x)',
     color: 'var(--dt-header-color)',
     userSelect: 'none',
     outline: 'none',
-    '&:focus-visible': { outline: '2px solid var(--dt-resize-handle)', outlineOffset: '-2px', zIndex: 1 },
+    '&:focus-visible': { outline: '2px solid var(--dt-focus-ring)', outlineOffset: '-2px', zIndex: 1 },
     // No box-shadow column separator here — the per-column resize handle (rendered in
     // GridView) is the single vertical divider, so resizable columns don't show a double
     // line and non-resizable/pinned columns read cleanly. Column boundaries otherwise come
@@ -165,14 +254,25 @@ export const GridHeaderCell = styled('div', { name: 'MuiTanstackDataGrid', slot:
 
 export const GridBody = styled('div', { name: 'MuiTanstackDataGrid', slot: 'Body' })({}) as unknown as DivSlot;
 
+// Row state comes from data attributes set by GridView (`data-stripe`, `data-hover`,
+// `data-selected`, `data-clickable`), not a per-row `sx` object, so a row costs no style
+// work per render. `:where()` keeps each state at the weight of the plain class, so
+// `styleOverrides.row` / `slotProps.row.sx` override them by source order.
 export const GridRow = styled('div', { name: 'MuiTanstackDataGrid', slot: 'Row' })({
     display: 'flex',
     minHeight: 'var(--dt-row-height)',
     background: 'var(--dt-row-bg)',
-    borderBottom: '1px solid var(--dt-border-color)',
+    borderBottom: 'var(--dt-row-border)',
     transition: 'background-color 120ms ease',
+    cursor: 'default',
     // The card's own bottom border closes the grid; drop the last row's rule.
     '&:last-of-type': { borderBottom: 'none' },
+    '&:where([data-stripe])': { '--dt-row-bg': 'var(--dt-row-bg-stripe)' },
+    '&:where([data-hover]):hover': { '--dt-row-bg': 'var(--dt-row-bg-hover)' },
+    // Selected stays selected while hovered (the rule above would otherwise replace it):
+    // the `:hover` form has the hover rule's weight and comes after it.
+    '&:where([data-selected]), &:where([data-selected]):hover': { '--dt-row-bg': 'var(--dt-row-bg-selected)' },
+    '&:where([data-clickable])': { cursor: 'pointer' },
 }) as unknown as DivSlot;
 
 export const GridCell = styled('div', { name: 'MuiTanstackDataGrid', slot: 'Cell' })(({ theme }) => ({
@@ -189,7 +289,7 @@ export const GridCell = styled('div', { name: 'MuiTanstackDataGrid', slot: 'Cell
     paddingBlock: 'var(--dt-cell-padding-y)',
     paddingInline: 'var(--dt-cell-padding-x)',
     outline: 'none',
-    '&:focus-visible': { outline: '2px solid var(--dt-resize-handle)', outlineOffset: '-2px', zIndex: 1 },
+    '&:focus-visible': { outline: '2px solid var(--dt-focus-ring)', outlineOffset: '-2px', zIndex: 1 },
 })) as unknown as DivSlot;
 
 // Wrapper around each body cell's rendered value. Static styles + data-attribute variants
@@ -220,7 +320,7 @@ export const GridListItem = styled('div', { name: 'MuiTanstackDataGrid', slot: '
     paddingBlock: 'var(--dt-cell-padding-y)',
     paddingInline: 'var(--dt-cell-padding-x)',
     outline: 'none',
-    '&:focus-visible': { outline: '2px solid var(--dt-resize-handle)', outlineOffset: '-2px', zIndex: 1 },
+    '&:focus-visible': { outline: '2px solid var(--dt-focus-ring)', outlineOffset: '-2px', zIndex: 1 },
 })) as unknown as DivSlot;
 
 // Aggregation summary row — sticks to the bottom of the scroll viewport, above
@@ -264,7 +364,7 @@ export const GridDetailPanel = styled('div', { name: 'MuiTanstackDataGrid', slot
     width: '100%',
     padding: 'var(--dt-cell-padding-y) var(--dt-cell-padding-x)',
     background: 'var(--dt-pinned-bg)',
-    borderBottom: '1px solid var(--dt-border-color)',
+    borderBottom: 'var(--dt-row-border)',
 }) as unknown as DivSlot;
 
 export const GridFooter = styled('div', { name: 'MuiTanstackDataGrid', slot: 'Footer' })(({ theme }) => ({
@@ -343,6 +443,70 @@ export const GridColumnsPanelRoot = styled('div', { name: 'MuiTanstackDataGrid',
 })) as unknown as DivSlot;
 
 /** Root of the standalone `<GridFilterPanel>`. */
+// Active-filter chips strip (`enableFilterChips`), between the toolbar and the header. Chips
+// are plain spans + ButtonBase (two real buttons each), styled here by class so the whole
+// strip themes through `styleOverrides.filterChips` / `slotProps.filterChips`. Colours come
+// from the theme (CSS variables under `cssVariables`); external chips are outlined.
+export const GridFilterChipsRoot = styled('div', { name: 'MuiTanstackDataGrid', slot: 'FilterChips' })(({ theme }) => {
+    const p: any = ((theme as any).vars ?? theme).palette;
+    // The grid's focus token; the fallback covers <GridFilterChips> placed outside a grid.
+    const chipFocus = { outline: `2px solid var(${DT_VARS.focusRing}, ${focusRingColor(theme.palette)})`, outlineOffset: '-2px' };
+    return {
+        display: 'flex',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: theme.spacing(0.75),
+        flexShrink: 0,
+        paddingInline: theme.spacing(1.5),
+        paddingBlock: theme.spacing(0.75),
+        borderBottom: '1px solid var(--dt-border-color)',
+        '& .dt-filter-chip': {
+            display: 'inline-flex',
+            alignItems: 'center',
+            maxWidth: '100%',
+            height: 28,
+            borderRadius: 14,
+            backgroundColor: p.action.selected,
+            color: p.text.primary,
+            ...theme.typography.body2,
+            fontSize: '0.8125rem',
+            overflow: 'hidden',
+        },
+        '& .dt-filter-chip[data-outlined]': {
+            backgroundColor: 'transparent',
+            boxShadow: `inset 0 0 0 1px ${p.divider}`,
+        },
+        '& .dt-filter-chip-label': {
+            display: 'inline-flex',
+            alignItems: 'center',
+            minWidth: 0,
+            height: '100%',
+            paddingInline: theme.spacing(1.25),
+            font: 'inherit',
+            color: 'inherit',
+            borderRadius: 14,
+        },
+        '& .dt-filter-chip-remove': {
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 24,
+            height: 24,
+            marginInlineStart: theme.spacing(-0.75),
+            marginInlineEnd: theme.spacing(0.25),
+            borderRadius: '50%',
+            fontSize: 16,
+            color: p.text.secondary,
+            '&:hover': { backgroundColor: p.action.hover, color: p.text.primary },
+        },
+        '& button.dt-filter-chip-label:hover': { backgroundColor: p.action.hover },
+        '& .dt-filter-chip-label.Mui-focusVisible, & .dt-filter-chip-remove.Mui-focusVisible': chipFocus,
+        '& .dt-filter-chips-logic': { color: p.text.secondary, fontWeight: 500, letterSpacing: '0.04em' },
+        '& .dt-filter-chips-divider': { marginInline: theme.spacing(0.5) },
+        '& .dt-filter-chips-clear': { textTransform: 'none', minWidth: 0 },
+    };
+}) as unknown as DivSlot;
+
 export const GridFilterPanelRoot = styled('div', { name: 'MuiTanstackDataGrid', slot: 'FilterPanel' })(({ theme }) => ({
     backgroundColor: ((theme as any).vars ?? theme).palette.background.paper,
     border: `1px solid ${((theme as any).vars ?? theme).palette.divider}`,

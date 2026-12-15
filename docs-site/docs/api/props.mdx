@@ -44,6 +44,11 @@ linked from each section.
 | `initialState` | `Partial<TableState>` | — | Initial sorting / pagination / pinning / visibility / sizing / density / grouping / pivot. |
 | `stateKey` | `string` | — | Persist view state under this key (see [State persistence](#state-persistence)). |
 | `persist` | `PersistOptions` | — | Tune persistence: `storage` (`'local'`/`'session'`/custom), `include`, `debounceMs`. |
+| `layoutSave` | `'auto' \| 'manual'` | `'auto'` | Save the layout on every change, or only on Save in the Layout control ([guide](/resources/state#saving-the-layout-the-layout-control)). |
+| `savedLayout` | `Partial<DataTableLayout> \| null` | — | The saved layout from your backend (`undefined` = not loaded, `null` = nothing saved). |
+| `onLayoutSave` | `(layout: DataTableLayout) => void \| Promise<void>` | — | Save the layout to your backend; a rejection keeps it unsaved. |
+| `onLayoutDirtyChange` | `(dirty: boolean) => void` | — | The layout became different from / equal to the saved one. |
+| `enableLayoutControl` | `boolean` | auto | The toolbar Layout control (default: shown when the grid can save and the toolbar is on, without saved views). |
 | `onDataStateChange` | `(state) => void` | — | Any table-state change. |
 
 ## Sorting / Filtering / Pagination
@@ -57,6 +62,8 @@ See [Sorting](/features/sorting) · [Filtering](/features/filtering) · [Quick F
 | `onSortingChange` | `(sorting) => void` | — | Observe the sort model (sync a URL, analytics). |
 | `enableGlobalFilter` | `boolean` | `true` | Collapsible toolbar quick-search across all columns. |
 | `enableColumnFilter` | `boolean` | `false` | Per-column rule builder (field · operator · value) with an active-count badge. |
+| `enableFilterChips` | `boolean` | `false` | Active-filter chips under the toolbar ([guide](/features/filtering#active-filter-chips)). |
+| `externalFilters` | `DataTableExternalFilter[]` | — | The page's own filters as outlined chips (needs `enableFilterChips`). |
 | `filterMode` | `'client' \| 'server'` | `'client'` | Where matching happens (shared by global + column filters). `'server'` → filter via `onFetchData`. |
 | `enablePagination` | `boolean` | `false` | Show the footer pager. Off = render every row (pair with [virtualization](/features/virtualization) for big data). |
 | `paginationMode` | `'client' \| 'server'` | `'client'` | `'server'` requests one page at a time via `onFetchData` — needs `rowCount`. |
@@ -89,6 +96,7 @@ See [Columns](/features/columns) · [Column pinning](/features/pinning) · [Cell
 | `enableColumnReordering` | `boolean` | `false` | Drag headers to reorder (also exposed in the columns panel). |
 | `enableColumnPinning` | `boolean` | `false` | Freeze columns left/right; seed with `initialState.columnPinning`. |
 | `pinnedShadow` | `'scroll' \| 'always' \| 'none'` | `'scroll'` | Edge shadow on pinned columns: only while content scrolls under them, always, or never. |
+| `variants` | `DataTableVariants` | `{ header: 'subtle', selection: 'tint', bulkBar: 'soft' }` | Section looks; merged key by key over the theme's ([guide](/theming#section-variants)). |
 | `enableColumnVisibility` | `boolean` | `true` | Show/hide checkboxes in the toolbar columns panel. |
 | `enableColumnMenu` | `boolean` | `true` | Per-column header **⋮** menu (sort, hide, autosize). Opt one column out with `columnDef.disableColumnMenu`. |
 | `onColumnOrderChange` / `onColumnPinningChange` / `onColumnVisibilityChange` / `onColumnSizingChange` | `(state) => void` | — | Observe each column-layout change — see [Events](/resources/events). |
@@ -129,6 +137,8 @@ See [Row grouping](/features/row-grouping) · [Aggregation](/features/aggregatio
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `toolbarVariant` | `'icon' \| 'text'` | `'icon'` | Icon-only (tooltip) or icon **+** label buttons ([guide](/features/toolbar#icon-only-vs-labelled-toolbarvariant)). |
+| `searchDebounceMs` | `number` | `200` | Local data: wait after the last key before the quick search filters (`0` = every key). Server mode ignores it ([guide](/features/toolbar#controls)). |
+| `searchVariant` | `'field' \| 'collapsed'` | `'field'` | A visible search field, or the 2.0 search icon that expands ([guide](/features/toolbar#controls)). |
 | `enableDensitySelector` | `boolean` | `false` | Density menu. |
 | `enableExport` | `boolean` | `false` | Export menu. |
 | `enableReset` | `boolean` | `false` | "Reset layout" button — restores the column layout only (no data reload). |
@@ -137,7 +147,7 @@ See [Row grouping](/features/row-grouping) · [Aggregation](/features/aggregatio
 | `enableListView` | `boolean` | `false` | Grid ⇄ list [view toggle](/features/list-view). |
 | `listView` / `onListViewChange` | `boolean` / `(next) => void` | — | Controlled list-view mode. |
 | `renderListItem` | `(params) => ReactNode` | — | Render a row as a full-width [list item](/features/list-view). |
-| `rowHeight` | `number` | — | Fixed row height in px (overrides density). |
+| `rowHeight` | `number` | — | Fixed row height in px (overrides density; sets `--dt-row-height` inline, so only `slotProps.root.style` overrides it). |
 | `extraFilter` | `ReactNode` | — | Custom toolbar content (right side by default). |
 | `footerFilter` | `ReactNode` | — | Custom content on the **left of the footer**, opposite pagination (e.g. a "show deleted" toggle). The footer appears whenever this or `enablePagination` is set; below the `sm` breakpoint the pager wraps onto its own line beneath it. |
 | `renderToolbar` | `(controls) => ReactNode` | — | Rearrange the built-in toolbar controls ([guide](/features/toolbar#reorder--reposition-the-controls)). |

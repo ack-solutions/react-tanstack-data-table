@@ -11,12 +11,14 @@
  */
 import { useTable } from '@tanstack/react-table';
 import type { RowPinningState, PaginationState } from '@tanstack/react-table';
+import type { ColumnPinningState } from '../types/tanstack.types';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useTheme } from '@mui/material/styles';
 import { useMemo, useReducer, useState, useRef, useCallback, useEffect, type RefObject } from 'react';
 
 import type { DataTableProps } from '../types/data-table.types';
-import type { DataTableApi } from '../types/api.types';
+import type { DataTableApi, DataTableLayout, LayoutSaveStatus } from '../types/api.types';
+import type { ViewBody } from '../types/views.types';
 import type { SavedView, SavedViewsFile } from '../types/views.types';
 import type { TableState, TableFilters, DataFetchMeta, DataRefreshOptions } from '../types/state.types';
 import type { ColumnFilterState } from '../types/filter.types';
@@ -43,12 +45,15 @@ import {
     readPersistedViews,
     buildViewSnapshot,
     stableStringify,
+    pickLayout,
+    LAYOUT_KEYS,
 } from '../utils';
 import { DEFAULT_INITIAL_STATE, uiReducer, type EngineUIState } from './engine-state';
 import { useEvent, useLatestRef } from './hook-utils';
 import { useExportRunner } from './use-export-runner';
 import { buildPivot, isPivotActive, PIVOT_ROW_ID } from '../utils/pivot';
 import { usePersistenceWriter } from './use-persistence-writer';
+import { useLayoutSave, type LayoutSaveController } from './use-layout-save';
 import type { EngineApiContext } from './api/context';
 import { installDataApi } from './api/data-api';
 import { installLayoutApi } from './api/layout-api';
@@ -102,6 +107,19 @@ export interface UseDataTableResult<T extends Record<string, any> = any> {
         savedViews: SavedView[];
         activeViewId: string | null;
         viewsDirty: boolean;
+        /** The Layout control (one saved layout): mode, dirty flag, what changed, save status. */
+        layout: {
+            /** The grid can save a layout (`stateKey`, `onLayoutSave` or `savedLayout`). */
+            enabled: boolean;
+            mode: 'auto' | 'manual';
+            dirty: boolean;
+            changedKeys: (keyof DataTableLayout)[];
+            atOriginal: boolean;
+            status: LayoutSaveStatus;
+            error: unknown;
+            /** Save is off (pivot mode). */
+            saveBlocked: boolean;
+        };
     };
     /**
      * Ephemeral cross-component UI signals (NOT persisted — kept out of the reducer so
@@ -133,6 +151,10 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         initialState,
         stateKey,
         persist,
+        layoutSave = 'auto',
+        savedLayout,
+        onLayoutSave,
+        onLayoutDirtyChange,
         columns,
         data = [],
         idKey = 'id' as keyof T,
@@ -286,22 +308,31 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
     const savedViews = viewsControlled ? controlledViews! : viewsFile.views;
     const activeViewId = viewsControlled ? (controlledActiveViewId ?? null) : viewsFile.activeViewId;
 
+    // Two different "initial" states:
+    //  - `initialStateConfig` (the FACTORY state): defaults + the caller's `initialState`.
+    //    Every reset (api.layout.reset / resetLayout / resetAll, resetSorting, …) returns
+    //    to this — never to the saved snapshot, or "Reset" would do nothing after a reload.
+    //  - `seedState`: the factory state with the saved snapshot on top. It only seeds the
+    //    reducer's first state (where the user left off).
     const initialStateConfig = useMemo(
-        () => ({ ...DEFAULT_INITIAL_STATE, ...initialState, ...persistedInitial }),
-        [initialState, persistedInitial],
+        () => ({ ...DEFAULT_INITIAL_STATE, ...initialState }),
+        [initialState],
     );
+    const seedState = useMemo(() => ({ ...initialStateConfig, ...persistedInitial }), [initialStateConfig, persistedInitial]);
 
-    // Uncontrolled initial density: `defaultDensity` / `initialState.density` / a
-    // saved snapshot seed it; the controlled `density` prop still overrides at render.
+    // Uncontrolled density: `defaultDensity` / `initialState.density` are the factory value;
+    // a saved snapshot seeds the first state. The controlled `density` prop wins at render.
     const initialDensity: DataTableDensity = controlledDensity ?? props.defaultDensity ?? initialStateConfig.density ?? 'standard';
+    const seedDensity: DataTableDensity = controlledDensity ?? persistedInitial.density ?? initialDensity;
 
     // Default-pin the special columns (selection, expander) to the LEFT so the
     // checkbox/expander stay visible while scrolling. This merges with — rather
     // than replaces — any `initialState.columnPinning` the caller supplies, so
     // pinning e.g. an actions column right doesn't drop the select/expand pin.
     // The caller can still override by pinning a special column themselves.
-    const initialColumnPinning = useMemo(() => {
-        const provided = persistedInitial.columnPinning ?? initialState?.columnPinning;
+    // Factory pinning from `initialState` (what resets return to) and the seed pinning
+    // (a saved snapshot, when there is one). Both get the special columns auto-pinned.
+    const withSpecialPins = useCallback((provided: ColumnPinningState | undefined): ColumnPinningState => {
         if (!enableColumnPinning) return provided ?? DEFAULT_INITIAL_STATE.columnPinning;
         const left = [...(provided?.left ?? [])];
         const right = [...(provided?.right ?? [])];
@@ -312,32 +343,38 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         const autoRight: string[] = [];
         if (actionsColumnEnabled && !pinned.has(DEFAULT_ACTIONS_COLUMN_ID)) autoRight.push(DEFAULT_ACTIONS_COLUMN_ID);
         return { left: [...autoLeft, ...left], right: [...right, ...autoRight] };
-    }, [initialState, persistedInitial, enableColumnPinning, enableRowSelection, expandEnabled, hasRowActions, actionsColumnEnabled]);
-
-    // Row pinning has no special-column analog — just the caller's seed (persisted wins).
-    const initialRowPinning = useMemo<RowPinningState>(
-        () => persistedInitial.rowPinning ?? initialState?.rowPinning ?? DEFAULT_INITIAL_STATE.rowPinning,
-        [initialState, persistedInitial],
+    }, [enableColumnPinning, enableRowSelection, expandEnabled, actionsColumnEnabled]);
+    const initialColumnPinning = useMemo(() => withSpecialPins(initialState?.columnPinning), [initialState, withSpecialPins]);
+    const seedColumnPinning = useMemo(
+        () => (persistedInitial.columnPinning ? withSpecialPins(persistedInitial.columnPinning) : initialColumnPinning),
+        [persistedInitial, withSpecialPins, initialColumnPinning],
     );
+
+    // Row pinning has no special-column analog — just the caller's seed (persisted seeds the first state).
+    const initialRowPinning = useMemo<RowPinningState>(
+        () => initialState?.rowPinning ?? DEFAULT_INITIAL_STATE.rowPinning,
+        [initialState],
+    );
+    const seedRowPinning = persistedInitial.rowPinning ?? initialRowPinning;
 
     const initialUIState: EngineUIState = useMemo(
         () => ({
-            sorting: initialStateConfig.sorting ?? DEFAULT_INITIAL_STATE.sorting,
-            pagination: initialStateConfig.pagination ?? DEFAULT_INITIAL_STATE.pagination,
-            globalFilter: initialStateConfig.globalFilter ?? DEFAULT_INITIAL_STATE.globalFilter,
-            selectionState: initialStateConfig.selectionState ?? DEFAULT_INITIAL_STATE.selectionState,
-            columnFilter: initialStateConfig.columnFilter ?? DEFAULT_INITIAL_STATE.columnFilter,
-            expanded: initialStateConfig.expanded ?? {},
-            density: initialDensity,
-            columnOrder: initialStateConfig.columnOrder ?? DEFAULT_INITIAL_STATE.columnOrder,
-            columnPinning: initialColumnPinning,
-            rowPinning: initialRowPinning,
-            grouping: initialStateConfig.grouping ?? DEFAULT_INITIAL_STATE.grouping,
-            pivot: initialStateConfig.pivot ?? null,
-            columnVisibility: initialStateConfig.columnVisibility ?? DEFAULT_INITIAL_STATE.columnVisibility,
-            columnSizing: initialStateConfig.columnSizing ?? DEFAULT_INITIAL_STATE.columnSizing,
+            sorting: seedState.sorting ?? DEFAULT_INITIAL_STATE.sorting,
+            pagination: seedState.pagination ?? DEFAULT_INITIAL_STATE.pagination,
+            globalFilter: seedState.globalFilter ?? DEFAULT_INITIAL_STATE.globalFilter,
+            selectionState: seedState.selectionState ?? DEFAULT_INITIAL_STATE.selectionState,
+            columnFilter: seedState.columnFilter ?? DEFAULT_INITIAL_STATE.columnFilter,
+            expanded: seedState.expanded ?? {},
+            density: seedDensity,
+            columnOrder: seedState.columnOrder ?? DEFAULT_INITIAL_STATE.columnOrder,
+            columnPinning: seedColumnPinning,
+            rowPinning: seedRowPinning,
+            grouping: seedState.grouping ?? DEFAULT_INITIAL_STATE.grouping,
+            pivot: seedState.pivot ?? null,
+            columnVisibility: seedState.columnVisibility ?? DEFAULT_INITIAL_STATE.columnVisibility,
+            columnSizing: seedState.columnSizing ?? DEFAULT_INITIAL_STATE.columnSizing,
         }),
-        [initialStateConfig, initialDensity, initialColumnPinning, initialRowPinning],
+        [seedState, seedDensity, seedColumnPinning, seedRowPinning],
     );
 
     const [ui, dispatch] = useReducer(uiReducer, initialUIState);
@@ -357,6 +394,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
 
     const tableContainerRef = useRef<HTMLDivElement>(null);
     const apiRef = useRef<DataTableApi<T> | null>(null);
+    const layoutControllerRef = useRef<LayoutSaveController | null>(null);
     const lastSentRef = useRef<string>('');
 
     const uiRef = useLatestRef(ui);
@@ -881,11 +919,17 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         lastServerKeyRef.current = serverKey;
         const delay = nextFetchDelayRef.current ?? 0;
         nextFetchDelayRef.current = 0;
-        const timeoutId = setTimeout(() => {
+        // A microtask, not a 0 ms timer: it still runs after this commit, but BEFORE a 0 ms
+        // fetch timer scheduled in the same click (an app calling `api.data.refresh()` next to
+        // a filter change, e.g. from a chip's `onRemove`). useDebouncedFetch then replaces that
+        // pending call, so one action sends one request, with the new state, instead of two.
+        let cancelled = false;
+        queueMicrotask(() => {
+            if (cancelled) return;
             log.debug('stateChange fetch', delay);
             void fetchData({}, { delay, meta: { reason: 'state-change' } });
-        }, 0);
-        return () => clearTimeout(timeoutId);
+        });
+        return () => { cancelled = true; };
     }, [serverKey, fetchData, log]);
 
     const handleColumnFilterChangeHandler = useCallback(
@@ -924,8 +968,6 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         cb(payload as Partial<TableState>);
     }, [table, ui.sorting, ui.pagination, ui.globalFilter, ui.columnFilter, ui.columnVisibility, ui.columnSizing, ui.columnOrder, ui.columnPinning, ui.rowPinning, onDataStateChangeRef]);
 
-    // Persistence: write the layout and the saved views to storage (debounced).
-    usePersistenceWriter({ stateKey, persistStorage, persist, table, ui, uiRef, controlledDensity, viewsControlled, viewsFile });
 
     const normalizeRefreshOptions = useCallback(
         (options?: boolean | DataRefreshOptions, fallbackReason = 'refresh') => {
@@ -1084,6 +1126,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             initialDensity,
             initialRowPinning,
             initialStateConfig,
+            layoutControllerRef,
             nextFetchDelayRef,
             onActiveViewChangeRef,
             onClipboardCopyRef,
@@ -1126,6 +1169,68 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         installExportApi(api, ctx);
         installGroupingApi(api, ctx);
     }, [dataMode, exportChunkSize, exportFilename, exportSanitizeCSV, exportStrictTotalCheck, exportMode, exportSink, exportInterPageDelayMs, exportFetchConcurrency, exportMaxClientRows, exportTruncateXlsx, exportExcelWriter, exportPollIntervalMs, exportRenameDownload, exportProgressEvery, fetchData, handleCancelExport, handleColumnFilterChangeHandler, handleExportProgressInternal, handleExportStateChangeInternal, initialStateConfig, resetAllAndReload, runExportWithPolicy, triggerRefresh, tableTotalRow, getRowId, tableRef, uiRef, serverDataRef, dataRef, enablePagination]);
+
+    // ── The Layout control: one saved layout (reuses the views snapshot / apply / compare) ──
+    // After the install effect, so `api.layout.restoreLayout` exists when a `savedLayout`
+    // present at mount is applied.
+    const layoutDensity = controlledDensity !== undefined ? undefined : ui.density;
+    const defaultLeafOrder = useMemo(
+        () => table.getAllLeafColumns().map((c) => c.id),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [table, enhancedColumns],
+    );
+    const toLayout = useCallback((body: Partial<ViewBody>) => pickLayout(body, defaultLeafOrder), [defaultLeafOrder]);
+    const originalLayout = useMemo(
+        () => toLayout({
+            columnVisibility: initialStateConfig.columnVisibility,
+            columnOrder: initialStateConfig.columnOrder,
+            columnSizing: initialStateConfig.columnSizing,
+            columnPinning: initialColumnPinning,
+            grouping: initialStateConfig.grouping,
+            ...(controlledDensity !== undefined ? {} : { density: initialDensity }),
+        }),
+        [toLayout, initialStateConfig, initialColumnPinning, initialDensity, controlledDensity],
+    );
+    // A partial layout (from a backend) means "these keys; the rest as originally".
+    const normalizeLayout = useCallback(
+        (l: Partial<DataTableLayout>): DataTableLayout => {
+            const merged: Partial<ViewBody> = { ...originalLayout, ...l };
+            if (controlledDensity !== undefined) delete merged.density;
+            return toLayout(merged);
+        },
+        [toLayout, originalLayout, controlledDensity],
+    );
+    const currentLayout = useMemo(
+        () => toLayout(buildViewSnapshot({ columnVisibility: ui.columnVisibility, columnOrder: ui.columnOrder, columnSizing: ui.columnSizing, columnPinning: ui.columnPinning, grouping: ui.grouping }, layoutDensity)),
+        [toLayout, ui.columnVisibility, ui.columnOrder, ui.columnSizing, ui.columnPinning, ui.grouping, layoutDensity],
+    );
+    // Manual mode's first baseline: the layout stored on mount (the grid was seeded from it).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const persistedLayout = useMemo(() => (LAYOUT_KEYS.some((k) => (persistedInitial as Record<string, unknown>)[k] !== undefined) ? currentLayout : null), []);
+    const layoutSavingEnabled = !!stateKey || !!onLayoutSave || savedLayout !== undefined;
+    const { controller: layoutController, onStorageWrite } = useLayoutSave({
+        mode: layoutSave,
+        current: currentLayout,
+        original: originalLayout,
+        persisted: persistedLayout,
+        savedLayout,
+        normalize: normalizeLayout,
+        onLayoutSave,
+        onLayoutDirtyChange,
+        usesStorage: !onLayoutSave && !!stateKey && !!persistStorage,
+        debounceMs: persist?.debounceMs ?? 300,
+        saveBlocked: pivotActive,
+        apply: (layout) => apiRef.current?.layout?.restoreLayout?.(layout),
+    });
+    layoutControllerRef.current = layoutController;
+
+    // Persistence: write the state and the saved views to storage (debounced). In manual
+    // layout mode the layout keys are the SAVED layout, so an unsaved change never persists.
+    const layoutOverride = useMemo(
+        () => (layoutSave === 'manual' ? (layoutController.baseline as Partial<TableState>) : undefined),
+        [layoutSave, layoutController.baseline],
+    );
+    usePersistenceWriter({ stateKey, persistStorage, persist, table, ui, uiRef, controlledDensity, viewsControlled, viewsFile, layoutOverride, onStateWrite: onStorageWrite });
 
     const handleColumnReorder = useCallback(
         (draggedId: string, targetId: string) => {
@@ -1185,6 +1290,16 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             savedViews,
             activeViewId,
             viewsDirty,
+            layout: {
+                enabled: layoutSavingEnabled,
+                mode: layoutController.mode,
+                dirty: layoutController.dirty,
+                changedKeys: layoutController.changedKeys,
+                atOriginal: layoutController.atOriginal,
+                status: layoutController.status,
+                error: layoutController.error,
+                saveBlocked: pivotActive,
+            },
         },
         state: ui,
         actions: {

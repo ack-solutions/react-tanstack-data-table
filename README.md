@@ -1,20 +1,116 @@
-# React TanStack Data Table
+# MUI TanStack Data Grid
 
-> [!IMPORTANT]
-> **`@ackplus/react-tanstack-data-table` (this README) is deprecated.** Its successor is
-> **[`@ackplus/mui-tanstack-data-grid`](packages/mui-tanstack-data-grid)**, rebuilt in the same repo:
-> [docs](https://ack-solutions.github.io/react-tanstack-data-table/docs/) ·
-> [migration guide](https://ack-solutions.github.io/react-tanstack-data-table/docs/migration) ·
-> [npm](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid).
-> To work on the repo, see [CONTRIBUTING.md](CONTRIBUTING.md).
+[![npm](https://img.shields.io/npm/v/@ackplus/mui-tanstack-data-grid)](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid)
+[![CI](https://github.com/ack-solutions/react-tanstack-data-table/actions/workflows/ci.yml/badge.svg)](https://github.com/ack-solutions/react-tanstack-data-table/actions/workflows/ci.yml)
+[![license](https://img.shields.io/npm/l/@ackplus/mui-tanstack-data-grid)](LICENSE)
 
-A powerful, feature-rich, and highly customizable React data table component built with Material-UI (MUI) and TanStack Table. Perfect for building modern data-intensive applications with advanced table functionality.
+A lightweight, fully-featured React **data grid** built on the headless **TanStack Table** engine and
+**MUI**. Every feature is free, and every part can be changed through props, slots, `slotProps`, the MUI
+theme and locale text.
 
-## 🚀 Live Demo
+**[Live demos](https://ack-solutions.github.io/react-tanstack-data-table/docs/)** ·
+**[Getting started](https://ack-solutions.github.io/react-tanstack-data-table/docs/getting-started)** ·
+**[API](https://ack-solutions.github.io/react-tanstack-data-table/docs/api/props)** ·
+**[Changelog](https://ack-solutions.github.io/react-tanstack-data-table/docs/changelog)** ·
+**[npm](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid)**
 
-**[View Live Demo](https://ack-solutions.github.io/react-tanstack-data-table/)**
+## Live demos
 
-Experience all the features in action with our interactive demo showcasing advanced table functionality, filtering, sorting, pagination, and more.
+Every docs page runs a real grid you can try in the browser:
+
+- **[Overview](https://ack-solutions.github.io/react-tanstack-data-table/docs/)**: the full grid with quick
+  search, filter chips, selection and the bulk actions bar, pinning, expansion, export and the Layout
+  control.
+- **[Theme setup](https://ack-solutions.github.io/react-tanstack-data-table/docs/theming#section-variants)**:
+  header, selection and bulk-bar variants, density, light / dark and any primary colour, with the theme
+  config printed for you.
+- **[Filter chips](https://ack-solutions.github.io/react-tanstack-data-table/docs/features/filtering#active-filter-chips)**:
+  applied filters as chips you edit in place, next to your page's own filters.
+- **[Saving the layout](https://ack-solutions.github.io/react-tanstack-data-table/docs/resources/state#saving-the-layout-the-layout-control)**:
+  auto or manual saving to a backend, including a failed save and Try again.
+- More: [saved views](https://ack-solutions.github.io/react-tanstack-data-table/docs/features/saved-views),
+  [editing](https://ack-solutions.github.io/react-tanstack-data-table/docs/features/editing),
+  [row grouping](https://ack-solutions.github.io/react-tanstack-data-table/docs/features/row-grouping),
+  [pivoting](https://ack-solutions.github.io/react-tanstack-data-table/docs/features/pivoting),
+  [tree data](https://ack-solutions.github.io/react-tanstack-data-table/docs/features/tree-data),
+  [export](https://ack-solutions.github.io/react-tanstack-data-table/docs/features/export).
+
+## Install
+
+```bash
+npm install @ackplus/mui-tanstack-data-grid @tanstack/react-table@9
+```
+
+Works with **MUI 7 and 9**, **React 18 / 19** and **TanStack Table 9**, on **Node 20+**. On MUI 5 or 6,
+use `@ackplus/mui-tanstack-data-grid@1`.
+
+## Quick start
+
+```tsx
+import { DataTable } from '@ackplus/mui-tanstack-data-grid';
+import type { ColumnDef } from '@ackplus/mui-tanstack-data-grid';
+
+interface User { id: number; name: string; email: string; status: 'active' | 'invited' }
+
+const columns: ColumnDef<User, any>[] = [
+  { accessorKey: 'name', header: 'Name' },
+  { accessorKey: 'email', header: 'Email' },
+  {
+    accessorKey: 'status',
+    header: 'Status',
+    type: 'select',
+    options: [{ value: 'active', label: 'Active' }, { value: 'invited', label: 'Invited' }],
+  },
+];
+
+export function UsersGrid({ rows }: { rows: User[] }) {
+  return (
+    <DataTable
+      columns={columns}
+      data={rows}
+      stateKey="users"          // remembers the layout and query across reloads
+      enableSorting
+      enableColumnFilter
+      enableFilterChips
+      enableRowSelection
+      enableBulkActions
+      enableColumnVisibility
+      enableExport
+      enablePagination
+    />
+  );
+}
+```
+
+## Features
+
+- **Data:** client-side or server-side (`onFetchData`), tree data, row grouping with aggregates, pivoting,
+  virtualization.
+- **Find:** quick search, per-type column filters with AND / OR, faceted options, active filter chips and
+  your page's own filters.
+- **Columns:** sort, resize, reorder, pin, show / hide, header menu, grouped headers, RTL.
+- **Rows:** selection with a bulk actions bar, row pinning, expansion with detail panels, cell or row
+  editing, clipboard copy, a list view.
+- **Layout:** density, named views, and a Layout control that saves to the browser or your backend.
+- **Theming:** section variants (header, selection, bulk bar), `--dt-*` tokens, `createDataTableTheme`,
+  `styleOverrides`, `sx`, light / dark.
+- **Export:** CSV, and Excel through the optional `xlsx` peer or your own writer.
+- **Headless:** `useDataTable()` gives you the engine without the default UI.
+
+See the [package README](packages/mui-tanstack-data-grid/README.md) for theming, Excel export and the
+build details.
+
+## Packages in this repo
+
+| Package | Status |
+| --- | --- |
+| [`@ackplus/mui-tanstack-data-grid`](packages/mui-tanstack-data-grid) | **Current.** All new work happens here. |
+| [`@ackplus/react-tanstack-data-table`](packages/react-tanstack-data-table) | Deprecated, no new features. Move with the [migration guide](https://ack-solutions.github.io/react-tanstack-data-table/docs/migration#from-ackplusreact-tanstack-data-table). |
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) to set up the repo, and
+[SECURITY.md](SECURITY.md) to report a vulnerability.
 
 ## Legal Disclaimer
 
@@ -26,118 +122,6 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 3. Users should perform their own security and compliance assessments
 4. The authors make no representations or warranties about the software's fitness for any particular purpose
 5. Users are responsible for any modifications they make to the software
-
-## ✨ Features
-
-- 🚀 **High Performance**: Built on TanStack Table for excellent performance with large datasets
-- 🎨 **Material Design**: Beautiful UI components using MUI with consistent design system
-- 📱 **Responsive**: Mobile-friendly responsive design with adaptive layouts
-- 🔍 **Advanced Filtering**: Global search, column filters, and filter components
-- 📊 **Multi-Column Sorting**: Powerful sorting with multiple columns support
-- 📄 **Flexible Pagination**: Client-side and server-side pagination options
-- 🎯 **Column Management**: Show/hide, resize, reorder, and pin columns
-- 📤 **Data Export**: Export to CSV/Excel with progress tracking and customization
-- 🖱️ **Row Selection**: Single and multi-row selection with bulk actions
-- ⚡ **Virtualization**: Handle large datasets efficiently with row virtualization
-- 🔄 **Server Integration**: Built-in support for server-side operations
-- 🎛️ **Highly Customizable**: Extensive customization through slots and props
-- 📝 **TypeScript**: Full TypeScript support with comprehensive type definitions
-- 🔌 **Extensible**: Plugin architecture with custom components and hooks
-
-## 📦 Installation
-
-```bash
-npm install @ackplus/react-tanstack-data-table
-```
-
-```bash
-yarn add @ackplus/react-tanstack-data-table
-```
-
-```bash
-pnpm add @ackplus/react-tanstack-data-table
-```
-
-## 🔧 Peer Dependencies
-
-Make sure you have the following peer dependencies installed:
-
-```bash
-npm install react react-dom @mui/material @mui/icons-material @emotion/react @emotion/styled @mui/x-date-pickers
-```
-
-## 🚀 Quick Start
-
-```tsx
-import React from 'react';
-import { DataTable } from '@ackplus/react-tanstack-data-table';
-import { createColumnHelper } from '@tanstack/react-table';
-
-interface User {
-  id: number;
-  name: string;
-  email: string;
-  status: 'active' | 'inactive';
-  role: string;
-}
-
-const columnHelper = createColumnHelper<User>();
-
-const columns = [
-  columnHelper.accessor('name', {
-    header: 'Name',
-    size: 150,
-  }),
-  columnHelper.accessor('email', {
-    header: 'Email',
-    size: 200,
-  }),
-  columnHelper.accessor('status', {
-    header: 'Status',
-    cell: ({ getValue }) => (
-      <Chip 
-        label={getValue()} 
-        color={getValue() === 'active' ? 'success' : 'default'} 
-      />
-    ),
-  }),
-  columnHelper.accessor('role', {
-    header: 'Role',
-    size: 120,
-  }),
-];
-
-const data: User[] = [
-  { id: 1, name: 'John Doe', email: 'john@example.com', status: 'active', role: 'Admin' },
-  { id: 2, name: 'Jane Smith', email: 'jane@example.com', status: 'inactive', role: 'User' },
-  // ... more data
-];
-
-function MyDataTable() {
-  return (
-    <DataTable
-      columns={columns}
-      data={data}
-      enableSorting
-      enableGlobalFilter
-      enablePagination
-      enableRowSelection
-      enableColumnVisibility
-      enableExport
-    />
-  );
-}
-```
-
-## 📚 Documentation
-
-- **Live Demo**: [View Interactive Demo](https://ack-solutions.github.io/react-tanstack-data-table/)
-- **Package Documentation**: [Detailed API Reference](./packages/react-tanstack-data-table/README.md)
-- **GitHub Repository**: [Source Code & Issues](https://github.com/ack-solutions/react-tanstack-data-table)
-
-## 🤝 Contributing
-
-Contributions are welcome! Please feel free to submit a Pull Request.
 
 ## License
 

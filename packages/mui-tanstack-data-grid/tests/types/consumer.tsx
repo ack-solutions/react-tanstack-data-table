@@ -1,7 +1,8 @@
 // Type-checks the PUBLISHED declarations (dist/types) the way an app does — with
 // skipLibCheck OFF, so clashes with TanStack's own types surface. Run: pnpm run typecheck:consumer
 import { useRef } from 'react';
-import { DataTable, GridColumnsPanel, GridFilterPanel, useGridApi, buildPivot, type DataTableApi, type ColumnDef, type PivotModel, createDataTableTheme } from '@ackplus/mui-tanstack-data-grid';
+import { DataTable, GridColumnsPanel, GridFilterPanel, GridFilterChips, useGridApi, buildPivot, type DataTableApi, type ColumnDef, type PivotModel, type DataTableLayout, type DataTableExternalFilter, type DataTableVariants, type LayoutSaveStatus, createDataTableTheme } from '@ackplus/mui-tanstack-data-grid';
+import { createTheme } from '@mui/material/styles';
 type User = { id: number; name: string; age: number | null };
 const columns: ColumnDef<User, any>[] = [
   { accessorKey: 'name', header: 'Name', disableRowClick: true, wrapText: true, align: 'left' },
@@ -32,6 +33,27 @@ export function HiddenCount({ apiRef }: { apiRef: React.RefObject<DataTableApi<U
   const api = useGridApi(apiRef);
   return <span>{api ? api.state.getLocaleText().columnsManageTitle : null}</span>;
 }
+// 2.1: variants, search field, filter chips, external filters, the Layout control.
+const variants: DataTableVariants = { header: 'tinted', selection: 'neutral', bulkBar: 'soft' };
+const external: DataTableExternalFilter[] = [{ id: 'role', label: 'Role: Admin', onEdit: (anchor: HTMLElement) => void anchor, onRemove: () => {} }];
+export function V21({ rows, saved }: { rows: User[]; saved: Partial<DataTableLayout> | null | undefined }) {
+  const apiRef = useRef<DataTableApi<User> | null>(null);
+  const status: LayoutSaveStatus | undefined = apiRef.current?.layout.getSaveStatus();
+  const layout: DataTableLayout | undefined = apiRef.current?.layout.getSavedLayout();
+  apiRef.current?.layout.save();
+  apiRef.current?.layout.restoreOriginal();
+  void status; void layout;
+  return (
+    <>
+      <GridFilterChips apiRef={apiRef} externalFilters={external} />
+      <DataTable<User> apiRef={apiRef} columns={columns} data={rows} variants={variants} searchVariant="collapsed" searchDebounceMs={0}
+        enableFilterChips externalFilters={external} layoutSave="manual" savedLayout={saved} enableLayoutControl={false}
+        onLayoutSave={async (l: DataTableLayout) => { void l.columnVisibility; }} onLayoutDirtyChange={(d: boolean) => void d} />
+    </>
+  );
+}
+export const focusTheme = createTheme({ palette: { tanstackDataGrid: { focusRing: '#123456' } } });
+export const restore20 = createDataTableTheme({ variants: { header: 'subtle', selection: 'neutral', bulkBar: 'solid' }, defaultProps: { searchVariant: 'collapsed', enableLayoutControl: false } });
 export const theme = createDataTableTheme;
 // @ts-expect-error unknown prop must still be rejected
 export const bad = <DataTable columns={columns} data={[]} notAProp />;

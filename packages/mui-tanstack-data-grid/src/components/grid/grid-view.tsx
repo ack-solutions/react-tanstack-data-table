@@ -16,7 +16,6 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSPr
 import { flushSync } from 'react-dom';
 
 import { SortAscFeatherIcon, SortDescFeatherIcon } from '../icons';
-import { useDataTableTokens } from '../../theme/use-data-table-tokens';
 import type { DataTableProps } from '../../types/data-table.types';
 import type { UseDataTableResult } from '../../core/use-data-table';
 import { GridRoot, GridScroller, GridGrid, GridHeader, GridHeaderRow, GridHeaderCell, GridBody, GridRow, GridCell, GridCellContent, GridListItem, GridDetailPanel, GridFooter, GridFooterRow, GridOverlay, GridErrorOverlay, GridLoadingOverlay, GridPinnedTopBand, GridPinnedBottomBand } from './styled';
@@ -35,6 +34,12 @@ import { columnSizeCssVar, columnSizeCssVarName } from '../../utils/column-helpe
 import { LocaleTextProvider } from '../../locale/locale-context';
 import { DataTableToolbar } from '../toolbar/data-table-toolbar';
 import { BulkActionsToolbar } from '../toolbar/bulk-actions-toolbar';
+import { FilterChips, useAppliedFilters } from '../toolbar/filter-chips';
+import type { DataTableExternalFilter } from '../../types/data-table.types';
+
+const NO_EXTERNAL_FILTERS: DataTableExternalFilter[] = [];
+import { useStableValue } from '../../core/hook-utils';
+import { DEFAULT_VARIANTS, type DataTableVariants } from '../../theme/tokens';
 
 export interface GridViewProps<T extends Record<string, any>> extends DataTableProps<T> {
     engine: UseDataTableResult<T>;
@@ -81,6 +86,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         resetActions,
         enableRefresh,
         enableSavedViews,
+        enableLayoutControl,
         extraFilter,
         footerFilter,
         enableColumnReordering,
@@ -88,6 +94,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         renderDetailPanel,
         expandPlacement = 'column',
         pinnedShadow = 'scroll',
+        variants: variantsProp,
         renderToolbar,
         listView,
         onListViewChange,
@@ -95,6 +102,10 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         renderListItem,
         rowHeight,
         toolbarVariant,
+        searchDebounceMs,
+        searchVariant,
+        enableFilterChips = false,
+        externalFilters,
         slots,
         slotProps,
         sx,
@@ -105,7 +116,11 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         onRowEditStop,
     } = props;
 
-    const showToolbar = !!(enableGlobalFilter || enableColumnFilter || enableColumnVisibility || enableColumnPinning || enableColumnReordering || enableExport || enableDensitySelector || enableReset || enableRefresh || enableSavedViews || enableListView || extraFilter);
+    const anyToolbarControl = !!(enableGlobalFilter || enableColumnFilter || enableColumnVisibility || enableColumnPinning || enableColumnReordering || enableExport || enableDensitySelector || enableReset || enableRefresh || enableSavedViews || enableListView || extraFilter);
+    // The Layout control: on by default when the grid can save a layout and the toolbar is
+    // shown anyway (never with the Views control); `true` also shows the toolbar for it.
+    const layoutControlShown = enableLayoutControl ?? (anyToolbarControl && !enableSavedViews && engine.derived.layout.enabled);
+    const showToolbar = anyToolbarControl || !!enableLayoutControl;
     // `slots.toolbar` fully replaces the toolbar; otherwise the built-in one
     // (which itself honours `renderToolbar` for rearranging controls).
     const ToolbarComponent = (slots?.toolbar ?? DataTableToolbar) as typeof DataTableToolbar;
@@ -133,6 +148,8 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     const NoRowsOverlaySlot = slots?.noRowsOverlay; // default stays the localized text
     const ErrorOverlaySlot = slots?.errorOverlay; // default: localized message + Retry
     const rootSlotProps = resolveSlotProps(slotProps, 'root');
+    const filterChipsSlotProps = resolveSlotProps(slotProps, 'filterChips');
+    const FilterChipsSlot = (slots?.filterChips ?? FilterChips) as typeof FilterChips;
     const scrollerSlotProps = resolveSlotProps(slotProps, 'scroller');
     const gridSlotProps = resolveSlotProps(slotProps, 'grid');
     const headerSlotProps = resolveSlotProps(slotProps, 'header');
@@ -173,7 +190,8 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         if (listView === undefined) setInternalListView(next);
     }, [listView, onListViewChange]);
     const density = derived.density;
-    const tokens = useDataTableTokens(density);
+    // Applied column-filter rules for the chips strip (memoised on the filter state).
+    const appliedFilters = useAppliedFilters(table, !!(enableFilterChips && enableColumnFilter));
 
     const rows = derived.rows;
     // Pinned-row bands (center = `rows`). Empty unless row pinning is active (client mode).
@@ -203,6 +221,10 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     const totalSize = table.getTotalSize();
     const columnSizing = table.getState().columnSizing;
     const theme = useTheme();
+    // `variants` merges key by key: built-in defaults ← theme defaultProps.variants ← the prop
+    // (useThemeProps lets a prop object replace the theme's whole object, so merge here).
+    const themeVariants = (theme.components as any)?.MuiTanstackDataGrid?.defaultProps?.variants as DataTableVariants | undefined;
+    const variants = { ...DEFAULT_VARIANTS, ...themeVariants, ...variantsProp };
     const isRtl = theme.direction === 'rtl';
     // Multi-level (grouped) headers: when there's more than one header row, columns
     // must hold their exact widths so a group header spans its leaves pixel-perfectly
@@ -677,13 +699,12 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                     aria-selected={isSelected || undefined}
                     className={joinClassNames(rowClassName, rowSlotProps.className)}
                     onClick={rowClickable ? (e: any) => live.current.handleRowClick(e, row) : undefined}
+                    data-selected={isSelected || undefined}
+                    data-stripe={(striped && isOdd) || undefined}
+                    data-hover={hover || undefined}
+                    data-clickable={rowClickable || undefined}
                     style={rowSlotProps.style}
-                    sx={mergeSx({
-                        '--dt-row-bg': isSelected ? 'var(--dt-row-bg-selected)' : striped && isOdd ? 'var(--dt-row-bg-stripe)' : 'var(--dt-pinned-bg)',
-                        background: 'var(--dt-row-bg)',
-                        cursor: rowClickable ? 'pointer' : 'default',
-                        ...(hover ? { '&:hover': { '--dt-row-bg': 'var(--dt-row-bg-hover)' } } : {}),
-                    }, rowSlotProps.sx)}
+                    sx={rowSlotProps.sx}
                 >
                     <ListItemSlot
                         {...listItemSlotProps.rest}
@@ -714,17 +735,12 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                 className={joinClassNames(rowClassName, rowSlotProps.className)}
                 aria-selected={isSelected || undefined}
                 onClick={rowClickable && !isGroupRow ? (e: any) => live.current.handleRowClick(e, row) : undefined}
+                data-selected={isSelected || undefined}
+                data-stripe={(striped && isOdd) || undefined}
+                data-hover={hover || undefined}
+                data-clickable={rowClickable || undefined}
                 style={rowSlotProps.style}
-                sx={mergeSx({
-                    '--dt-row-bg': isSelected
-                        ? 'var(--dt-row-bg-selected)'
-                        : striped && isOdd
-                            ? 'var(--dt-row-bg-stripe)'
-                            : 'var(--dt-pinned-bg)',
-                    background: 'var(--dt-row-bg)',
-                    cursor: rowClickable ? 'pointer' : 'default',
-                    ...(hover ? { '&:hover': { '--dt-row-bg': 'var(--dt-row-bg-hover)' } } : {}),
-                }, rowSlotProps.sx)}
+                sx={rowSlotProps.sx}
             >
                 {row.getVisibleCells().map((cell, colIndex) => {
                     const column = cell.column;
@@ -854,18 +870,22 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     // Ticking one checkbox (or focusing / editing one cell) used to re-render EVERY visible
     // row and cell. Each row now re-renders only when one of its inputs changes:
     //  - `globalRowDeps`: everything renderRow reads that affects all rows (columns, layout,
-    //    slots, callbacks that run during render). Identity-based, so inline callbacks or
-    //    slotProps simply re-render every row, as before — never a stale row.
+    //    slots, callbacks that run during render). Identity-based (slots / slotProps by
+    //    content), so an inline callback simply re-renders every row — never a stale row.
     //  - per-row: the row object, its index, selection, pin, expansion, edit and focus state.
     // Event handlers go through `live` (always the latest), so a skipped row never calls a
     // stale `onRowClick` / `processRowUpdate`.
     const live = useRef({ handleRowClick, commitEdit, cancelRowEdit, commitRow, enterRowEdit, setFocused: kbd.setFocused });
     live.current = { handleRowClick, commitEdit, cancelRowEdit, commitRow, enterRowEdit, setFocused: kbd.setFocused };
     const tableState = table.getState();
+    // `slots` / `slotProps` written inline in JSX are new objects on every parent render;
+    // compare them by content so that alone doesn't re-render every row.
+    const stableSlots = useStableValue(slots);
+    const stableSlotProps = useStableValue(slotProps);
     const globalRowDeps = [
         table.getVisibleLeafColumns(), tableState.columnVisibility, tableState.columnOrder, tableState.columnPinning, tableState.grouping, derived.pivotActive,
         columnSizing, fitToScreen, isGrouped, headerRowCount, ariaRowStart, listViewActive, isTree, expandInFirstCell,
-        firstDataColId, editMode, rowClickable, hover, striped, locale, slots, slotProps, getCellClassName,
+        firstDataColId, editMode, rowClickable, hover, striped, locale, stableSlots, stableSlotProps, getCellClassName,
         getRowClassName, renderDetailPanel, renderListItem, props.getRowActions, props.isRowSelectable,
         props.enableRowSelection, CellSlot, RowSlot, ListItemSlot, DetailPanelSlot,
     ];
@@ -990,19 +1010,24 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
             dir={isRtl ? 'rtl' : undefined}
             // Pinned edge-shadow state for the CSS in GridRoot (see `pinnedShadow`).
             data-pinned-shadow={pinnedShadow}
+            // Density tokens come from the matching CSS block in GridRoot.
+            data-density={density}
+            // Section variants: GridRoot maps each to tokens (CSS only).
+            data-header-variant={variants.header}
+            data-selection-variant={variants.selection}
+            data-bulkbar-variant={variants.bulkBar}
             data-scrolled-start={scrollEdges.start && trackScrollEdges ? '' : undefined}
             data-scrolled-end={scrollEdges.end && trackScrollEdges ? '' : undefined}
             {...rootSlotProps.rest}
             className={joinClassNames(props.className, rootSlotProps.className)}
-            // Merge (not replace) so slotProps.root.style adds properties without
-            // nuking the whole style. The --dt-* tokens and scroll-layout height are
-            // required, so they win per-property (spread LAST) — matching the scroller
-            // and grid-track sites. Override tokens via `sx`/theme and height via the
-            // `height` prop, not by racing this inline style.
-            style={{ ...rootSlotProps.style, ...tokens, ...(rowHeight != null ? { '--dt-row-height': `${rowHeight}px` } : {}), ...rootStyle }}
+            // Merge (not replace) so slotProps.root.style adds properties without nuking
+            // the whole style. The --dt-* token defaults are CSS in GridRoot (never inline,
+            // so theme / sx overrides work); inline is only what this grid sets explicitly:
+            // the `rowHeight` prop and the scroll-layout height (spread last, required).
+            style={{ ...(rowHeight != null ? { '--dt-row-height': `${rowHeight}px` } : {}), ...rootSlotProps.style, ...rootStyle }}
             sx={mergeSx(sx, rootSlotProps.sx)}
         >
-            <GridAnnouncer engine={engine} />
+            <GridAnnouncer engine={engine} filterChipCount={enableFilterChips ? appliedFilters.filters.length + (externalFilters?.length ?? 0) : undefined} />
             {showToolbar ? (
                 <ToolbarComponent
                     engine={engine}
@@ -1017,10 +1042,13 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                     resetActions={resetActions}
                     enableRefresh={enableRefresh}
                     enableSavedViews={enableSavedViews}
+                    enableLayoutControl={layoutControlShown}
                     enableListView={enableListView}
                     listView={listViewActive}
                     onToggleListView={setListViewMode}
                     toolbarVariant={toolbarVariant}
+                    searchDebounceMs={searchDebounceMs}
+                    searchVariant={searchVariant}
                     extraFilter={extraFilter}
                     slots={slots}
                     slotProps={slotProps}
@@ -1050,6 +1078,21 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                         sx={bulkActionsToolbarSlotProps.sx}
                     />
                 </Box>
+            ) : null}
+            {enableFilterChips ? (
+                <FilterChipsSlot
+                    {...filterChipsSlotProps.rest}
+                    filters={appliedFilters.filters}
+                    logic={appliedFilters.logic}
+                    externalFilters={externalFilters ?? NO_EXTERNAL_FILTERS}
+                    api={engine.api}
+                    table={table}
+                    locale={locale}
+                    ClearIcon={slots?.clearIcon}
+                    className={filterChipsSlotProps.className}
+                    style={filterChipsSlotProps.style}
+                    sx={filterChipsSlotProps.sx}
+                />
             ) : null}
             <ScrollerSlot
                 {...scrollerSlotProps.rest}

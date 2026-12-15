@@ -1,34 +1,32 @@
 // The grid's spacing + typography must follow the MUI theme, not hardcoded values.
 // Padding derives from theme.spacing() and font-size from theme.typography.body2 —
-// both surface as --dt-* tokens on the root's inline style. These tests assert the
-// DERIVATION (token === theme.spacing(preset units), font === scaled body2), so they
-// stay correct when the density presets are tuned.
+// both surface as --dt-* tokens, emitted as CSS on the grid root (base = standard density,
+// one `:where([data-density=…])` block per other density). These tests read the COMPUTED
+// value on the root (happy-dom runs the cascade) and assert the DERIVATION, so they stay
+// correct when the density presets are tuned.
+const h = require('./helpers/dom.cjs');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const React = require('react');
-const { renderToStaticMarkup } = require('react-dom/server');
-const { ThemeProvider, createTheme } = require('@mui/material/styles');
-const { DataTable } = require('../dist/esm/index.js');
+const { ThemeProvider, createTheme } = require(require.resolve('@mui/material/styles', { paths: [process.cwd()] }));
 const { DENSITY_PRESETS } = require('../dist/esm/theme/tokens.js');
+
+const { React, DataTable, render, cleanup } = h;
+test.afterEach(() => cleanup());
 
 const columns = [{ accessorKey: 'name', header: 'Name' }];
 const data = [{ id: 1, name: 'Alice' }];
 const DENSITIES = ['compact', 'standard', 'comfortable'];
 
 function tokens(theme, density) {
-    const html = renderToStaticMarkup(
-        React.createElement(ThemeProvider, { theme }, React.createElement(DataTable, { columns, data, density })),
-    );
-    const m = html.match(/style="([^"]*--dt-cell-padding-x[^"]*)"/);
-    const style = m ? m[1] : '';
-    const get = (k) => {
-        const mm = style.match(new RegExp(k.replace(/-/g, '\\-') + ':\\s*([^;"]+)'));
-        return mm ? mm[1].trim() : null;
-    };
-    return {
+    const r = render(React.createElement(ThemeProvider, { theme }, React.createElement(DataTable, { columns, data, density, variants: { bulkBar: 'solid' } })));
+    const cs = getComputedStyle(r.container.querySelector('[data-density]'));
+    const get = (k) => cs.getPropertyValue(k).trim() || null;
+    const out = {
         padX: get('--dt-cell-padding-x'), padY: get('--dt-cell-padding-y'), font: get('--dt-font-size'),
         bulkbarBg: get('--dt-bulkbar-bg'), bulkbarFg: get('--dt-bulkbar-fg'),
     };
+    cleanup();
+    return out;
 }
 
 test('cell padding at every density === theme.spacing(preset units)', () => {
@@ -64,7 +62,7 @@ test('a numeric body2 fontSize is normalised to px', () => {
     assert.equal(tokens(t, 'standard').font, '15px');
 });
 
-test('bulk-actions bar tokens default from the theme primary palette (not hardcoded)', () => {
+test('bulk-actions bar tokens (solid variant) come from the theme primary palette (not hardcoded)', () => {
     const t = createTheme();
     const got = tokens(t, 'standard');
     assert.equal(got.bulkbarBg, t.palette.primary.main, '--dt-bulkbar-bg === palette.primary.main');

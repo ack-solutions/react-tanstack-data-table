@@ -16,6 +16,105 @@ format: each release groups changes as **Added** (new features), **Changed** (be
 
 ---
 
+## [2.1.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.1.0) — 2026-12-15
+
+**A refreshed default look**, every part of it overridable (props, slots, theme). To keep the 2.0 look,
+see [Migration: from 2.0 to 2.1](/migration#from-20-to-21).
+
+### Added
+
+- **Section variants** ([#17](https://github.com/ack-solutions/react-tanstack-data-table/issues/17)):
+  `variants={{ header, selection, bulkBar }}` and `createDataTableTheme({ variants })`. Header `'subtle'` ·
+  `'plain'` · `'tinted'`; selection `'tint'` · `'neutral'`; bulk bar `'soft'` · `'solid'` · `'neutral'`.
+  They set tokens only; the prop merges over the theme key by key. Tints follow `palette.primary`, stay
+  opaque, and pass WCAG AA in light and dark.
+- New tokens: `--dt-header-border`, `--dt-row-border` (both `border` shorthands) and
+  `--dt-header-padding-y`. `DataTableVariants` and `DEFAULT_VARIANTS` are exported.
+- A Theme setup live demo and an "every section, every level" override table on the theming page.
+- **Active filter chips** ([#18](https://github.com/ack-solutions/react-tanstack-data-table/issues/18)):
+  `enableFilterChips` (default `false`) lists the applied rules under the toolbar; edit a rule in place,
+  remove it, or Clear all. `externalFilters` shows the page's own filters as outlined chips that call
+  `onEdit` / `onRemove`. New slot `filterChips`, `styleOverrides.filterChips`, standalone
+  `<GridFilterChips apiRef>`, locale keys `filterChipsLabel`, `filterChipsClearAll`, `filterChipEdit`,
+  `filterChipRemove`, `announceFilterChips` (adding or removing a chip is announced).
+- `searchVariant`: `'field'` (default) or `'collapsed'`.
+- **Layout control** ([#19](https://github.com/ack-solutions/react-tanstack-data-table/issues/19)): one
+  saved layout (column widths, order, pinning, hidden columns, density, grouping), kept apart from query
+  state. `layoutSave="auto" | "manual"`, `savedLayout`, `onLayoutSave` (a promise: "Saving…", errors and
+  Try again; a failed save never counts as saved; one save in flight), `onLayoutDirtyChange`,
+  `enableLayoutControl`. Save layout · Discard changes · Restore original layout, also on `api.layout`
+  (`save`, `discard`, `restoreOriginal`, `isDirty`, `getSavedLayout`, `getSaveStatus`). New type
+  `DataTableLayout`, slots `layoutControl` / `layoutIcon`, `renderToolbar` `controls.layout`, locale keys
+  `toolbarLayout`, `layout…` and `layoutParts`. It reuses the saved-views snapshot and the existing
+  `dt:<stateKey>` storage key; no new storage.
+
+### Changed
+
+- **A Layout button** appears in the toolbar of a grid with `stateKey` (and no saved views);
+  `enableLayoutControl={false}` hides it.
+- **The quick search is a visible field** (`searchVariant="field"`); `"collapsed"` is the 2.0 icon.
+- **Default look:** header 36 / 44 / 52 px (was 40 / 52 / 64) with its own vertical padding, lighter lines
+  between rows, selected rows tinted with the primary colour, a soft (tinted) bulk bar.
+  [The 2.0 look is one configuration away](/theming#restore-the-20-look).
+- `palette.tanstackDataGrid.*` values now win over the variants (they are the app's explicit choice).
+
+### Fixed
+
+- **A visible focus ring for any primary colour.** The ring used `primary.main`, which is under 3:1 on
+  white for light primaries (orange was 2.9:1, 2.7:1 on a tint). New token `--dt-focus-ring`
+  (`palette.tanstackDataGrid.focusRing`) keeps 3:1 against the paper and the primary tints in light and
+  dark; a primary that already passes, such as the default blue, is unchanged.
+- **RTL popups.** Popovers and menus are portaled to `<body>`, so on a page without `dir="rtl"` they opened
+  left to right in an RTL grid. They now take the theme's direction.
+- **Token overrides work everywhere.** The `--dt-*` defaults were written as an inline style on the root,
+  so `sx`, `styleOverrides.root` and `slotProps.root.style` couldn't change most tokens (for example
+  `--dt-bulkbar-bg`, `--dt-border-color`, `--dt-row-height`). They are now zero-specificity CSS, so any
+  override wins. Density is a `data-density` attribute on the root
+  ([which override wins](/theming#which-override-wins);
+  [#16](https://github.com/ack-solutions/react-tanstack-data-table/issues/16)).
+- **"Reset layout" after a reload.** With `stateKey`, every reset (`api.layout.reset()`, `resetLayout()`,
+  `resetAll()`, `resetSorting()`, `resetColumnOrder()`, …) went back to the saved layout instead of
+  `initialState`. Resets now always return to `initialState`; the saved state only seeds the first render.
+  A saved `density` is now restored even when `defaultDensity` is set.
+- **Server mode: one request per action.** A state change and an `api.data.refresh()` in the same click
+  (for example a filter change plus a refresh) sent two `onFetchData` calls, the first with the old state.
+  Now they make one, with the new state.
+- **Persistence:** a change made less than `persist.debounceMs` before the grid unmounts or the page closes
+  is written instead of dropped.
+- A hovered selected row keeps its selected colour.
+- The column-filter popover fits a phone screen, and a rule's fields wrap.
+
+### Changed (behaviour)
+
+- **Quick search on local data waits 200 ms after the last key** before filtering (new prop
+  `searchDebounceMs`), so typing filters once instead of once per key. `onGlobalFilterChange` follows the
+  same timing; `searchDebounceMs={0}` restores the 2.0 behaviour. Enter and clear apply at once. Server
+  mode is unchanged (its 400 ms fetch delay is the only wait).
+- Rows carry their state as attributes (`data-selected`, `data-stripe`, `data-hover`, `data-clickable`)
+  instead of a per-row `sx` class, and an unselected row takes its background from `--dt-row-bg` (it used
+  `--dt-pinned-bg`; both default to `palette.background.paper`).
+- `slots` / `slotProps` written inline no longer re-render every row on each parent render (compared by
+  content; callbacks still by identity).
+
+### Repository
+
+- The example app's dev server works again: Vite pre-bundled one `@tanstack/react-table` for both the
+  legacy v1 grid (v8) and the 2.x grid (v9). Its production build was not affected.
+
+### Docs
+
+- Theming: the override order, per-density overrides, the row attributes, `--dt-row-bg`; the header colour
+  default is `palette.text.primary` (it said `text.secondary`).
+- Performance: inline `slotProps`, quick-search timing, and the new benchmark script.
+- Filtering: active filter chips and external filters, with a live demo. State: saving the layout (auto /
+  manual, backend saving rules), with a live demo.
+- The Overview demo shows the 2.1 look: a filter chip to start with, the soft bulk bar and the Layout
+  control. The Overview page lists the new features and the full install command.
+- The README (GitHub and npm) is rewritten for this package. It has a table of live demos, a quick start,
+  the feature list and a theming summary. The GitHub README no longer describes the deprecated package.
+
+---
+
 ## [2.0.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.0.0) — 2026-11-29
 
 **Major release: TanStack Table 9.** The grid's own API is unchanged (props, `apiRef`, column options,

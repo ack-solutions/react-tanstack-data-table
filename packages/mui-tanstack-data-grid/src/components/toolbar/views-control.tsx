@@ -20,6 +20,7 @@ import {
     MenuItem,
     TextField,
 } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import { useState, type ReactElement } from 'react';
 
 import type { DataTableSlots } from '../../types/slots.types';
@@ -40,6 +41,7 @@ const menuSlotProps = { paper: { elevation: 3, sx: { mt: 0.75, borderRadius: 2, 
 
 export function ViewsControl<T extends Record<string, any>>({ engine, slots, variant = 'icon' }: ViewsControlProps<T>): ReactElement {
     const locale = useLocaleText();
+    const direction = useTheme().direction; // the menu is portaled outside the grid root's dir
     const { api, derived } = engine;
     const views = derived.savedViews;
     const activeId = derived.activeViewId;
@@ -64,7 +66,7 @@ export function ViewsControl<T extends Record<string, any>>({ engine, slots, var
     return (
         <>
             <ToolbarButton variant={variant} icon={ViewsIcon} label={locale.toolbarViews} badge={dirty} onClick={(e: any) => setAnchor(e.currentTarget)} />
-            <Menu anchorEl={anchor} open={!!anchor} onClose={close} slotProps={menuSlotProps}>
+            <Menu dir={direction} anchorEl={anchor} open={!!anchor} onClose={close} slotProps={menuSlotProps}>
                 {saving ? (
                     <Box sx={{ px: 1.5, py: 1, display: 'flex', flexDirection: 'column', gap: 1, minWidth: 220 }} onKeyDown={(e) => e.stopPropagation()}>
                         <TextField

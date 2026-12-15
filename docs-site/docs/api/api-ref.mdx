@@ -9,7 +9,7 @@ sidebar_label: apiRef (imperative)
 # `apiRef` — imperative control
 
 Pass a ref to get an imperative handle for everything the grid can do — custom toolbars, external buttons,
-programmatic control. 120 methods in 20 namespaces.
+programmatic control. 126 methods in 20 namespaces.
 
 ```tsx
 import { useRef } from 'react';
@@ -222,6 +222,12 @@ Row grouping (`enableRowGrouping`, client data).
 | `resetAll` | `() => void` | `resetLayout()` + reload the data. |
 | `saveLayout` | `() => SavedLayout` | Snapshot of the layout (columns, sizing, pinning, filters, sorting, page, density) to persist yourself. |
 | `restoreLayout` | `(layout: Partial<SavedLayout>) => void` | Apply a snapshot from `saveLayout()` (missing keys are left as they are). |
+| `save` | `() => void` | The Layout control's Save: keep the current layout as the saved one (browser storage, or `onLayoutSave`). Ignored while a save is pending or in pivot mode. |
+| `discard` | `() => void` | Back to the saved layout (drops the unsaved changes). Never writes. |
+| `restoreOriginal` | `() => void` | Back to the ORIGINAL layout (`initialState`), hidden columns, density and grouping included; sorting, filters and the page are kept. Auto mode saves it as usual; manual mode leaves it unsaved until `save()`. |
+| `isDirty` | `() => boolean` | The layout differs from the saved one. |
+| `getSavedLayout` | `() => DataTableLayout` | The saved layout (the original one when nothing is saved yet). |
+| `getSaveStatus` | `() => LayoutSaveStatus` | `idle` · `saving` · `saved` · `error`. |
 
 ### `views`
 

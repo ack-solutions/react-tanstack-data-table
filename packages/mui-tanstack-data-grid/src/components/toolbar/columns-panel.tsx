@@ -194,9 +194,12 @@ export function ColumnsPanelContent(props: ColumnsPanelContentProps): ReactEleme
 /** The toolbar "Columns" popover. */
 export function ColumnsPanel<T extends Record<string, any>>(props: ColumnsPanelProps<T>): ReactElement {
     const { engine, anchorEl, open, onClose, enableColumnVisibility, enableColumnPinning, enableColumnReordering } = props;
-    const menuHoriz = useTheme().direction === 'rtl' ? 'left' : 'right';
+    // `dir`: the popup is portaled to <body>, outside the grid root's own dir attribute.
+    const direction = useTheme().direction;
+    const menuHoriz = direction === 'rtl' ? 'left' : 'right';
     return (
         <Popover
+            dir={direction}
             open={open}
             anchorEl={anchorEl}
             onClose={onClose}

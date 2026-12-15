@@ -37,21 +37,22 @@ test('root: sx is applied and slotProps.root.style merges WITHOUT nuking the --d
         sx: { '--dt-border-color': 'rgb(1, 2, 3)' },
         slotProps: { root: { style: { outline: '5px solid magenta' } } },
     });
-    assert.ok(/--dt-/.test(html), 'the --dt-* design tokens are still emitted as inline style');
+    assert.ok(/--dt-/.test(html), 'the --dt-* design tokens are emitted (as CSS on the root class)');
     assert.ok(html.includes('outline:5px solid magenta'), 'slotProps.root.style is merged, not replaced');
     // sx flows through emotion → a generated class on the root; the value lands in a <style> rule.
     assert.ok(html.includes('rgb(1, 2, 3)') || html.includes('rgb(1,2,3)'), 'root sx override is present in the output');
 });
 
-test('root: slotProps.root.style cannot override the --dt-* tokens or scroll-layout height (internal wins)', () => {
+test('root: slotProps.root.style can set a --dt-* token, but not the scroll-layout height', () => {
     const html = renderToStaticMarkup(
         React.createElement(DataTable, {
             columns, data, height: 400,
-            slotProps: { root: { style: { '--dt-border-color': 'HACKED', height: '9px' } } },
+            slotProps: { root: { style: { '--dt-border-color': 'OVERRIDE', height: '9px' } } },
         })
     );
-    assert.ok(!html.includes('HACKED'), 'a --dt-* token set via slotProps.root.style does not win (use sx/theme instead)');
-    // The real height (400) wins over the injected 9px; assert the token is intact and 9px lost.
+    // Token defaults are CSS on the root class, so an inline token is the strongest override.
+    assert.ok(/style="[^"]*--dt-border-color:OVERRIDE/.test(html), 'a --dt-* token set via slotProps.root.style is applied inline');
+    // The real height (400) wins over the injected 9px.
     assert.ok(!/height:9px/.test(html), 'the scroll-layout height is not clobbered by slotProps.root.style');
 });
 

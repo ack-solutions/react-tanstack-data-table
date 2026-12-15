@@ -24,16 +24,42 @@ export interface PersistenceWriterOptions<T extends Record<string, any>> {
     controlledDensity: DataTableDensity | undefined;
     viewsControlled: boolean;
     viewsFile: SavedViewsFile;
+    /**
+     * Manual layout saving: the SAVED layout, written in place of the live layout keys (so an
+     * unsaved change never reaches storage). Undefined = write the live layout (auto).
+     */
+    layoutOverride?: Partial<TableState>;
+    /** Told whether each state write succeeded (the Layout control's status). */
+    onStateWrite?: (ok: boolean) => void;
 }
 
 export function usePersistenceWriter<T extends Record<string, any>>(options: PersistenceWriterOptions<T>): void {
-    const { stateKey, persistStorage, persist, table, ui, uiRef, controlledDensity, viewsControlled, viewsFile } = options;
+    const { stateKey, persistStorage, persist, table, ui, uiRef, controlledDensity, viewsControlled, viewsFile, layoutOverride, onStateWrite } = options;
+    const onStateWriteRef = useRef(onStateWrite);
+    onStateWriteRef.current = onStateWrite;
 // Persistence: write the whitelisted state to storage on change (debounced).
 const persistInclude = useMemo(() => persist?.include ?? DEFAULT_PERSIST_KEYS, [persist]);
 // Only react to expansion changes when expansion is actually persisted, so a tree
 // grid that didn't opt in doesn't re-write storage on every expand/collapse.
 const persistsExpanded = persistInclude.includes('expanded');
 const persistTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+// The write waiting for its debounce. Kept apart from the timer so a write scheduled less
+// than `debounceMs` before unmount (or before the page is closed) is flushed, not dropped.
+// A newer change replaces it, so an older pending write can never overwrite a reset.
+const pendingWritesRef = useRef<{ state?: () => void; views?: () => void }>({});
+useEffect(() => {
+    const flush = () => {
+        const pending = pendingWritesRef.current;
+        pendingWritesRef.current = {};
+        pending.state?.();
+        pending.views?.();
+    };
+    if (typeof window !== 'undefined') window.addEventListener('pagehide', flush);
+    return () => {
+        if (typeof window !== 'undefined') window.removeEventListener('pagehide', flush);
+        flush();
+    };
+}, []);
 useEffect(() => {
     if (!stateKey || !persistStorage) return;
     const live = table.getState();
@@ -52,23 +78,31 @@ useEffect(() => {
         density: controlledDensity ?? uiRef.current.density,
         // ExpandedState is `true | Record` — persist faithfully (true = expand-all).
         expanded: live.expanded,
+        ...layoutOverride,
     };
     if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
-    persistTimerRef.current = setTimeout(() => {
-        writePersistedState(persistStorage, stateKey, snapshot, persistInclude);
-    }, persist?.debounceMs ?? 300);
+    const write = () => {
+        if (pendingWritesRef.current.state === write) pendingWritesRef.current.state = undefined;
+        const ok = writePersistedState(persistStorage, stateKey, snapshot, persistInclude);
+        onStateWriteRef.current?.(ok);
+    };
+    pendingWritesRef.current.state = write;
+    persistTimerRef.current = setTimeout(write, persist?.debounceMs ?? 300);
     return () => { if (persistTimerRef.current) clearTimeout(persistTimerRef.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [stateKey, persistStorage, persistInclude, table, ui.sorting, ui.pagination, ui.globalFilter, ui.columnFilter, ui.columnVisibility, ui.columnSizing, ui.columnOrder, ui.columnPinning, ui.rowPinning, ui.grouping, ui.pivot, ui.density, persistsExpanded ? ui.expanded : 0]);
+}, [stateKey, persistStorage, persistInclude, table, ui.sorting, ui.pagination, ui.globalFilter, ui.columnFilter, ui.columnVisibility, ui.columnSizing, ui.columnOrder, ui.columnPinning, ui.rowPinning, ui.grouping, ui.pivot, ui.density, persistsExpanded ? ui.expanded : 0, layoutOverride]);
 
 // Persist the built-in (uncontrolled) saved-views list under dt:<stateKey>:views.
 const viewsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 useEffect(() => {
     if (viewsControlled || !stateKey || !persistStorage) return;
     if (viewsTimerRef.current) clearTimeout(viewsTimerRef.current);
-    viewsTimerRef.current = setTimeout(() => {
+    const write = () => {
+        if (pendingWritesRef.current.views === write) pendingWritesRef.current.views = undefined;
         writePersistedViews(persistStorage, stateKey, viewsFile);
-    }, persist?.debounceMs ?? 300);
+    };
+    pendingWritesRef.current.views = write;
+    viewsTimerRef.current = setTimeout(write, persist?.debounceMs ?? 300);
     return () => { if (viewsTimerRef.current) clearTimeout(viewsTimerRef.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
 }, [viewsControlled, stateKey, persistStorage, viewsFile]);

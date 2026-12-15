@@ -18,6 +18,27 @@ export interface DataTableLocaleText {
     toolbarListView: string;
     toolbarGridView: string;
 
+    // Layout control (one saved layout)
+    toolbarLayout: string;
+    /** The Layout button's name while there are unsaved changes. */
+    layoutButtonDirty: string;
+    layoutSavedAutomatically: string;
+    layoutUnsaved: string;
+    layoutSaving: string;
+    layoutSaved: string;
+    layoutSaveError: string;
+    layoutRetry: string;
+    layoutSave: string;
+    layoutDiscard: string;
+    layoutRestoreOriginal: string;
+    /** Why Save is off in pivot mode. */
+    layoutPivotBlocked: string;
+    /**
+     * Names of the parts in the "what changed" line, keyed by layout key: `columnVisibility`,
+     * `columnSizing`, `columnOrder`, `columnPinning`, `density`, `grouping` (merged per key).
+     */
+    layoutParts: Record<string, string>;
+
     // Saved views
     viewsDefault: string;
     viewsSaveAs: string;
@@ -61,6 +82,14 @@ export interface DataTableLocaleText {
     filterRemove: string;
     filterApply: string;
     filterClearAll: string;
+    /** Accessible name of the active-filter chips strip. */
+    filterChipsLabel: string;
+    /** The chips strip's "Clear all" button. */
+    filterChipsClearAll: string;
+    /** Accessible name of a chip's label button, e.g. "Edit filter: Status equals Paid". */
+    filterChipEdit: (label: string) => string;
+    /** Accessible name of a chip's remove button. */
+    filterChipRemove: (label: string) => string;
     rangeFrom: string;
     rangeTo: string;
     booleanAny: string;
@@ -121,5 +150,7 @@ export interface DataTableLocaleText {
     // Screen-reader announcements (aria-live)
     announceSort: (column: string, direction: 'ascending' | 'descending' | 'none') => string;
     announceFilteredRows: (count: number) => string;
+    /** Spoken when the filter chips strip gains or loses a chip (`enableFilterChips`). */
+    announceFilterChips: (count: number) => string;
     announcePage: (page: number, pageCount: number) => string;
 }

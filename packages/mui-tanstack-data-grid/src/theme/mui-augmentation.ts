@@ -11,6 +11,9 @@
  *       },
  *     },
  *   })
+ *
+ * Every `--dt-*` token default is zero-specificity CSS on the root, so a token set in
+ * `styleOverrides.root`, `sx` or `slotProps.root.style` always wins over it.
  */
 import type { ComponentsOverrides } from '@mui/material/styles';
 
@@ -42,7 +45,8 @@ export type DataTableClassKey =
     | 'noRowsOverlay'
     | 'errorOverlay'
     | 'columnsPanel'
-    | 'filterPanel';
+    | 'filterPanel'
+    | 'filterChips';
 
 declare module '@mui/material/styles' {
     // Enables components.MuiTanstackDataGrid.styleOverrides.<slot>

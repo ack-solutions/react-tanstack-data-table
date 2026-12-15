@@ -4,7 +4,7 @@ sidebar_label: State
 ---
 
 import LiveDemo from '@site/src/demo/LiveDemo';
-import { PersistenceDemo } from '@site/src/demo/demos';
+import { PersistenceDemo, LayoutSaveDemo } from '@site/src/demo/demos';
 
 # State
 
@@ -83,6 +83,68 @@ expansion are excluded by default.** Tune with `persist`:
 SSR-safe (no-ops without `window`). Keys are namespaced `dt:<stateKey>`. Clear a saved view with
 `clearPersistedState(stateKey, persist?)` then remount. Saved **views** build on this — see
 [Saved views](/features/saved-views).
+
+## Saving the layout (the Layout control)
+
+The **layout** is how the grid looks: column widths, order, pinning, hidden columns, density and row
+grouping. The **query** is what it shows: sorting, filters, quick search and the page. They are saved
+apart. With a `stateKey` (or `onLayoutSave`) the toolbar shows a **Layout** button that says what is saved
+and offers the actions that apply:
+
+| | `layoutSave="auto"` (default) | `layoutSave="manual"` |
+| --- | --- | --- |
+| A layout change | is saved at once (debounced) | stays unsaved; the button gets a dot |
+| The menu | "Saved automatically" · Restore original layout | "Unsaved changes: Column widths, …" · **Save layout** · **Discard changes** · Restore original layout |
+| Query state | persists as before (`persist.include`) | persists as before |
+
+<LiveDemo>{() => <LayoutSaveDemo />}</LiveDemo>
+
+- **Restore original layout** goes back to `initialState` (hidden columns, density and grouping included)
+  and keeps sorting, filters and the page. It works after a reload, and a write still waiting for its
+  debounce can't overwrite it. In manual mode it stays unsaved until Save, so one click can't lose a saved
+  layout.
+- **Discard changes** goes back to the saved layout. It never writes.
+- With **saved views** (`enableSavedViews`) the Views control replaces the Layout control: views already
+  save named layouts. `enableLayoutControl={false}` hides it; `true` shows it (and the toolbar) without
+  other toolbar controls.
+
+### Saving to your backend
+
+```tsx
+const { data: saved } = useQuery(['layout', userId], fetchLayout);   // undefined while loading
+
+<DataTable
+  columns={columns}
+  data={rows}
+  layoutSave="manual"
+  savedLayout={saved?.layout ?? (saved ? null : undefined)}           // null = loaded, nothing saved
+  onLayoutSave={(layout) => api.put(`/users/${userId}/layout`, layout)} // a promise
+/>
+```
+
+What the grid guarantees:
+
+- **A failed save is never shown as saved.** While the promise is pending the control says "Saving…"; when
+  it rejects the layout stays unsaved and the menu offers **Try again**. Same for browser storage that
+  refuses the write (quota, private mode).
+- **One save at a time.** In auto mode changes made while a save is out go as **one** trailing save with
+  the latest layout, so your server sees the writes in order. A response that comes after the grid
+  unmounts is ignored.
+- **`savedLayout` loaded later** (compared by value, so a new object with the same content does nothing)
+  is applied if the user hasn't changed the layout yet; otherwise it only becomes the saved baseline and the
+  user's change stays as "unsaved". `undefined` means "not loaded / not used", `null` means "nothing saved"
+  (the baseline is the original layout).
+- **What is sent:** a `DataTableLayout` — `{ columnVisibility (hidden columns only), columnOrder ([] when
+  unchanged), columnSizing, columnPinning, grouping, density }`. `density` is left out when you control it.
+  Missing keys in `savedLayout` mean "as in `initialState`".
+- **Pivot mode:** Save is off while the grid is pivoted.
+- `onLayoutDirtyChange(dirty)` fires when the layout becomes different from / equal to the saved one (for
+  a "leave page?" prompt). The same actions are on `apiRef.current.layout`: `save()`, `discard()`,
+  `restoreOriginal()`, `isDirty()`, `getSavedLayout()`, `getSaveStatus()`.
+
+Customise the button with `slots.layoutControl` / `slots.layoutIcon` and `slotProps.layoutControl`, place it
+with `renderToolbar` (`controls.layout`), and translate it with the `layout…` locale keys (`layoutParts`
+names the changed parts).
 
 ## 5. Read & drive imperatively
 

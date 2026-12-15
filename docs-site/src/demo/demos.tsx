@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
-import { Avatar, Box, Button, Chip, Stack, Typography } from '@mui/material';
-import { ThemeProvider, createTheme } from '@mui/material/styles';
+import { Avatar, Box, Button, Chip, Menu, MenuItem, Stack, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { ThemeProvider, createTheme, useTheme } from '@mui/material/styles';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import DeleteOutline from '@mui/icons-material/DeleteOutline';
 import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined';
 import type { ColumnDef } from '@ackplus/mui-tanstack-data-grid';
-import { DataTable, GridColumnsPanel, GridFilterPanel, createRowPinAction, type DataTableApi } from '@ackplus/mui-tanstack-data-grid';
+import { DataTable, GridColumnsPanel, GridFilterPanel, createDataTableTheme, createRowPinAction, type DataTableApi, type DataTableVariants } from '@ackplus/mui-tanstack-data-grid';
 
 import { columns, users, makeUsers } from './sample';
 
@@ -53,6 +53,45 @@ export function PersistenceDemo() {
             enablePagination
             initialState={page5}
         />
+    );
+}
+
+export function LayoutSaveDemo() {
+    // Manual saving to a (fake) backend: the first save fails, so you can see the error state.
+    const [mode, setMode] = useState<'auto' | 'manual'>('manual');
+    const [log, setLog] = useState<string[]>([]);
+    const failNext = useRef(true);
+    const onLayoutSave = (layout: unknown) =>
+        new Promise<void>((resolve, reject) => {
+            setTimeout(() => {
+                if (failNext.current) {
+                    failNext.current = false;
+                    setLog((l) => [`save failed (try again)`, ...l].slice(0, 3));
+                    reject(new Error('offline'));
+                } else {
+                    setLog((l) => [`saved ${JSON.stringify(layout).length} bytes`, ...l].slice(0, 3));
+                    resolve();
+                }
+            }, 600);
+        });
+    return (
+        <Stack spacing={1}>
+            <Segmented value={mode} onChange={(v) => setMode(v as 'auto' | 'manual')} options={['manual', 'auto']} label="layoutSave" />
+            <DataTable
+                key={mode}
+                columns={columns}
+                data={makeUsers(24)}
+                layoutSave={mode}
+                onLayoutSave={onLayoutSave}
+                enableSorting
+                enableColumnResizing
+                enableColumnVisibility
+                enableDensitySelector
+                enablePagination
+                initialState={page5}
+            />
+            <Typography variant="caption" color="text.secondary">{log.join(' · ') || 'Hide a column or change the density, then open Layout.'}</Typography>
+        </Stack>
     );
 }
 
@@ -156,6 +195,44 @@ export function FilteringDemo() {
     return <DataTable columns={columns} data={users} enableGlobalFilter enableColumnFilter enablePagination initialState={page5} />;
 }
 
+export function FilterChipsDemo() {
+    // The page's own filter (a role picker above the grid) is shown in the grid's chips strip:
+    // the app keeps the state, the chip only calls onEdit / onRemove.
+    const [role, setRole] = useState<string | null>('Editor');
+    const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+    const rows = useMemo(() => (role ? users.filter((u) => u.role === role) : users), [role]);
+    const externalFilters = role
+        ? [{ id: 'role', label: `Role: ${role}`, onEdit: (anchor: HTMLElement) => setMenuAnchor(anchor), onRemove: () => setRole(null) }]
+        : [];
+    return (
+        <Stack spacing={1}>
+            <DataTable
+                columns={columns}
+                data={rows}
+                enableGlobalFilter
+                enableColumnFilter
+                enableFilterChips
+                externalFilters={externalFilters}
+                enablePagination
+                initialState={{
+                    ...page5,
+                    columnFilter: {
+                        filters: [{ id: 'f1', columnId: 'status', operator: 'equals', value: 'active' }],
+                        logic: 'AND',
+                        pendingFilters: [{ id: 'f1', columnId: 'status', operator: 'equals', value: 'active' }],
+                        pendingLogic: 'AND',
+                    },
+                }}
+            />
+            <Menu open={!!menuAnchor} anchorEl={menuAnchor} onClose={() => setMenuAnchor(null)}>
+                {['Admin', 'Editor', 'Viewer'].map((r) => (
+                    <MenuItem key={r} selected={r === role} onClick={() => { setRole(r); setMenuAnchor(null); }}>{r}</MenuItem>
+                ))}
+            </Menu>
+        </Stack>
+    );
+}
+
 export function PaginationDemo() {
     return <DataTable columns={columns} data={makeUsers(48)} enablePagination initialState={page5} />;
 }
@@ -222,8 +299,22 @@ export function RtlDemo() {
                 enableColumnPinning
                 enableColumnResizing
                 enableSorting
+                enableColumnFilter
+                enableFilterChips
+                enableRowSelection
+                enableBulkActions
                 enablePagination
-                initialState={{ pagination: page5.pagination, columnPinning: { left: ['name'] } }}
+                stateKey="docs-rtl"
+                initialState={{
+                    pagination: page5.pagination,
+                    columnPinning: { left: ['name'] },
+                    columnFilter: {
+                        filters: [{ id: 'f1', columnId: 'status', operator: 'equals', value: 'active' }],
+                        logic: 'AND',
+                        pendingFilters: [{ id: 'f1', columnId: 'status', operator: 'equals', value: 'active' }],
+                        pendingLogic: 'AND',
+                    },
+                }}
             />
         </ThemeProvider>
     );
@@ -323,6 +414,68 @@ export function ThemingDemo() {
         <ThemeProvider theme={brandedTheme}>
             <DataTable columns={columns} data={users} enableSorting enablePagination initialState={page5} />
         </ThemeProvider>
+    );
+}
+
+// ── Theme setup: the section variants driving a real grid through createDataTableTheme ──
+type Choice<K extends keyof DataTableVariants> = NonNullable<DataTableVariants[K]>;
+const PRIMARIES = { Blue: '#1976d2', Purple: '#7b1fa2', Green: '#2e7d32', Orange: '#ed6c02' } as const;
+
+function Segmented<V extends string>(props: { label: string; value: V; options: readonly V[]; onChange: (v: V) => void }) {
+    return (
+        <Stack direction="row" spacing={1} alignItems="center" useFlexGap sx={{ flexWrap: 'wrap' }}>
+            <Typography variant="caption" sx={{ minWidth: 72, color: 'text.secondary' }}>{props.label}</Typography>
+            <ToggleButtonGroup size="small" exclusive value={props.value} onChange={(_, v) => v && props.onChange(v)} aria-label={props.label}>
+                {props.options.map((o) => <ToggleButton key={o} value={o} sx={{ textTransform: 'none', py: 0.25 }}>{o}</ToggleButton>)}
+            </ToggleButtonGroup>
+        </Stack>
+    );
+}
+
+export function ThemeSetupDemo() {
+    const docsTheme = useTheme(); // follows the docs' light / dark toggle
+    const [header, setHeader] = useState<Choice<'header'>>('subtle');
+    const [selection, setSelection] = useState<Choice<'selection'>>('tint');
+    const [bulkBar, setBulkBar] = useState<Choice<'bulkBar'>>('soft');
+    const [density, setDensity] = useState<'compact' | 'standard' | 'comfortable'>('standard');
+    const [primary, setPrimary] = useState<keyof typeof PRIMARIES>('Blue');
+    const variants = { header, selection, bulkBar };
+    const theme = useMemo(
+        () => createTheme({ palette: { mode: docsTheme.palette.mode, primary: { main: PRIMARIES[primary] } } }, createDataTableTheme({ variants, defaultProps: { density } })),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [docsTheme.palette.mode, primary, header, selection, bulkBar, density],
+    );
+    const config = `createTheme(
+  { palette: { primary: { main: '${PRIMARIES[primary]}' } } },
+  createDataTableTheme({
+    variants: { header: '${header}', selection: '${selection}', bulkBar: '${bulkBar}' },
+    defaultProps: { density: '${density}' },
+  }),
+)`;
+    return (
+        <Stack spacing={1.5} sx={{ p: 1.5 }}>
+            <Stack spacing={1}>
+                <Segmented label="Header" value={header} options={['subtle', 'plain', 'tinted'] as const} onChange={setHeader} />
+                <Segmented label="Selection" value={selection} options={['tint', 'neutral'] as const} onChange={setSelection} />
+                <Segmented label="Bulk bar" value={bulkBar} options={['soft', 'solid', 'neutral'] as const} onChange={setBulkBar} />
+                <Segmented label="Density" value={density} options={['compact', 'standard', 'comfortable'] as const} onChange={setDensity} />
+                <Segmented label="Primary" value={primary} options={Object.keys(PRIMARIES) as (keyof typeof PRIMARIES)[]} onChange={setPrimary} />
+            </Stack>
+            <ThemeProvider theme={theme}>
+                <DataTable
+                    columns={columns}
+                    data={users}
+                    enableRowSelection
+                    enableBulkActions
+                    enableGlobalFilter
+                    enableColumnFilter
+                    enableSorting
+                    enablePagination
+                    initialState={{ ...page5, selectionState: { ids: ['2', '3'], type: 'include' } }}
+                />
+            </ThemeProvider>
+            <Box component="pre" sx={{ m: 0, p: 1.5, fontSize: 12, overflow: 'auto', borderRadius: 1, bgcolor: 'action.hover' }}>{config}</Box>
+        </Stack>
     );
 }
 
@@ -636,20 +789,31 @@ export function FullDemo() {
             enableRowExpansion
             enableGlobalFilter
             enableColumnFilter
+            enableFilterChips
             enableExport
             enableDensitySelector
-            enableReset
             enablePagination
             stickyHeader
             maxHeight={420}
-            initialState={{ pagination: { pageIndex: 0, pageSize: 8 }, columnPinning: { left: ['_selection', '_expanding', 'name'], right: ['actions'] } }}
+            // The Layout control (toolbar) saves the layout under this key; Restore original resets it.
+            stateKey="docs-overview"
+            initialState={{
+                pagination: { pageIndex: 0, pageSize: 8 },
+                columnPinning: { left: ['_selection', '_expanding', 'name'], right: ['actions'] },
+                columnFilter: {
+                    filters: [{ id: 'f1', columnId: 'status', operator: 'equals', value: 'active' }],
+                    logic: 'AND',
+                    pendingFilters: [{ id: 'f1', columnId: 'status', operator: 'equals', value: 'active' }],
+                    pendingLogic: 'AND',
+                },
+            }}
             renderDetailPanel={(row) => (
                 <div style={{ padding: 8, fontSize: 14 }}>
                     <strong>{row.original.name}</strong> — {row.original.email} · {row.original.role} · {row.original.status}
                 </div>
             )}
             renderBulkActions={(s) => (
-                <Button size="small" variant="contained" color="inherit" onClick={() => window.alert(`Delete ${s.ids.length} row(s)`)}>
+                <Button size="small" variant="outlined" color="inherit" onClick={() => window.alert(`Delete ${s.ids.length} row(s)`)}>
                     Delete
                 </Button>
             )}

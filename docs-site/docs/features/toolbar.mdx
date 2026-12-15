@@ -16,7 +16,7 @@ only appears when you enable at least one.
 
 | Prop | Control |
 | --- | --- |
-| `enableGlobalFilter` | Collapsible global search (a search icon that expands into a field) |
+| `enableGlobalFilter` | Global search: a visible field (`searchVariant="field"`, default) or a search icon that expands into it (`"collapsed"`, the 2.0 look). The field shrinks to 120 px on a narrow toolbar before the buttons wrap. On local data it filters 200 ms after the last key (`searchDebounceMs`; `0` filters on every key); Enter and clear apply at once. Server mode uses its own 400 ms fetch delay only. |
 | `enableColumnFilter` | Column-filter rule builder (with active-count badge) |
 | `enableColumnVisibility` | Columns panel — show/hide (also pin & reorder when those are enabled) |
 | `enableDensitySelector` | Density menu (compact / standard / comfortable) |
@@ -97,7 +97,9 @@ When `enableBulkActions` is set and rows are selected, a bulk-actions bar appear
 the selected count, a Clear action, and whatever you return from `renderBulkActions(selectionState)`. See
 [Selection](/features/selection).
 
-**Retint the bar** — its surface defaults to the primary palette but is fully themeable, three ways:
+**Pick a look** with `variants={{ bulkBar: 'soft' | 'solid' | 'neutral' }}` (default `'soft'`, a primary tint; `'solid'` is the 2.0 primary fill) — see [section variants](/theming#section-variants).
+
+**Retint the bar** — its surface follows the primary palette but is fully themeable, three ways:
 
 ```tsx
 // 1. per-instance via the CSS-variable tokens:

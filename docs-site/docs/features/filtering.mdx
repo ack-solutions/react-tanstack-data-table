@@ -3,7 +3,7 @@ title: Filtering
 ---
 
 import LiveDemo from '@site/src/demo/LiveDemo';
-import { FilteringDemo, FacetedFilterDemo } from '@site/src/demo/demos';
+import { FilteringDemo, FacetedFilterDemo, FilterChipsDemo } from '@site/src/demo/demos';
 
 # Filtering
 
@@ -63,11 +63,62 @@ The values reflect the **data**, not other active filters (the rule-builder's cu
 TanStack column filter). Auto-population needs the full dataset locally, so it's a **client-mode** feature —
 under server pagination/filtering only one page is loaded, so provide explicit `options` instead.
 
+## Active filter chips
+
+`enableFilterChips` adds a strip under the toolbar that lists the **applied** rules as chips (off by
+default). Click a chip to change its operator or value in place, press its cross to remove it, or **Clear
+all**. The toolbar's Filter badge, the Filter popover and the chips all show the same state.
+
+Filters your page applies outside the grid (a date range, a tab, a URL parameter) can sit in the same strip
+as outlined chips, through `externalFilters`. The grid never stores or applies them; it shows the label and
+calls your handlers:
+
+<LiveDemo>{() => <FilterChipsDemo />}</LiveDemo>
+
+```tsx
+const [role, setRole] = useState<string | null>('Editor');
+
+<DataTable
+  columns={columns}
+  data={role ? rows.filter((r) => r.role === role) : rows}
+  enableColumnFilter
+  enableFilterChips
+  externalFilters={role ? [{
+    id: 'role',
+    label: `Role: ${role}`,
+    onEdit: (anchor) => openRolePicker(anchor),   // optional: the chip becomes clickable
+    onRemove: () => setRole(null),                 // optional: the chip gets a cross
+  }] : []}
+/>
+```
+
+How it behaves:
+
+- **Only applied rules** become chips; a rule still being built in the Filter popover does not.
+- **Without `enableColumnFilter`** the strip still shows your external filters.
+- **Remove** and **edit** commit like the popover's Apply: the page resets, `onColumnFilterChange(state,
+  true)` fires, and server mode fetches **once**. Applying an unchanged value does nothing.
+- **Clear all** (shown when at least one chip can be removed) clears the grid's rules, then calls
+  `onRemove` of every external filter that has one, in one click. It doesn't touch the quick search,
+  sorting, the page, or external filters without `onRemove`.
+- **Server mode, one request per action.** If your `onRemove` changes state your `onFetchData` reads, call
+  `apiRef.current.data.refresh()` right there (in the same handler). Together with the grid's own change
+  that still makes **one** `onFetchData` call.
+- **Keyboard and screen readers:** each chip is two buttons ("Edit filter: Status equals Active", "Remove
+  filter: …"); Escape closes the edit popover and returns focus to the chip; after a remove, focus moves to
+  the next chip, or to the Filter button when the strip is empty. The grid announces the new row count.
+- **Customise:** replace the strip with `slots.filterChips` (it receives `filters`, `logic`,
+  `externalFilters` and `api`), style it with `slotProps.filterChips` or `styleOverrides.filterChips`, and
+  translate it with the `filterChips…` locale keys. To show the chips somewhere else on the page, use
+  [`<GridFilterChips apiRef={apiRef} />`](/components/filter-panel#active-filter-chips-anywhere).
+
 ## Props
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `enableGlobalFilter` | `boolean` | `true` | Toolbar global search box. |
+| `enableFilterChips` | `boolean` | `false` | The active-filter chips strip. |
+| `externalFilters` | `DataTableExternalFilter[]` | — | The page's own filters, shown as outlined chips (`{ id, label, onEdit?, onRemove? }`). |
 | `enableColumnFilter` | `boolean` | `false` | Advanced column-filter rule builder. |
 | `filterMode` | `'client' \| 'server'` | `'client'` | Filter locally or on the server. |
 | `onGlobalFilterChange` | `(value) => void` | — | Global search changed. |

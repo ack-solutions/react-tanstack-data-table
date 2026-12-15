@@ -21,12 +21,13 @@ import {
     MenuItem,
     TextField,
 } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import type { SxProps, Theme } from '@mui/material/styles';
 
 import type { DataTableDensity } from '../../theme/tokens';
 import type { DataTableSlots, DataTableSlotProps } from '../../types/slots.types';
-import type { DataTableToolbarControls, ToolbarVariant } from '../../types/data-table.types';
+import type { DataTableToolbarControls, SearchVariant, ToolbarVariant } from '../../types/data-table.types';
 import type { ResetLayoutAction } from '../../types/api.types';
 import { ToolbarButton } from './toolbar-button';
 import type { UseDataTableResult } from '../../core/use-data-table';
@@ -45,6 +46,7 @@ import {
 import { GridToolbar } from '../grid/styled';
 import { ColumnFilterControl } from './column-filter-control';
 import { ColumnsPanel } from './columns-panel';
+import { LayoutControl } from './layout-control';
 import { ViewsControl } from './views-control';
 import { useLocaleText } from '../../locale/locale-context';
 import { textFieldInnerProps } from '../../utils/mui-compat';
@@ -62,10 +64,15 @@ export interface DataTableToolbarProps<T extends Record<string, any>> {
     resetActions?: ResetLayoutAction[];
     enableRefresh?: boolean;
     enableSavedViews?: boolean;
+    /** Show the Layout control (one saved layout). */
+    enableLayoutControl?: boolean;
     enableListView?: boolean;
     listView?: boolean;
     onToggleListView?: (next: boolean) => void;
     toolbarVariant?: ToolbarVariant;
+    /** Client-mode wait before the quick search filters the rows (see `DataTableProps.searchDebounceMs`). */
+    searchDebounceMs?: number;
+    searchVariant?: SearchVariant;
     extraFilter?: ReactNode;
     searchPlaceholder?: string;
     slots?: Partial<DataTableSlots>;
@@ -82,26 +89,32 @@ const DENSITY_ICON: Record<DataTableDensity, ComponentType<{ fontSize?: 'small' 
 // Shared modern menu surface: rounded, lightly elevated, sensible min width.
 const menuSlotProps = { paper: { elevation: 3, sx: { mt: 0.75, borderRadius: 2, minWidth: 200 } } } as const;
 
-/** Collapsible search: a Search icon that expands to a field (auto-focus, clear, auto-collapse when empty). */
+/**
+ * Quick search. `searchVariant="field"` (default): the input is always shown. `"collapsed"`: a
+ * Search icon that expands to the field (auto-focus, clear, auto-collapse when empty).
+ */
 function ToolbarSearch(props: {
     value: string;
-    onChange: (v: string) => void;
+    /** `immediate` applies the value at once (Enter, clear) instead of after the debounce. */
+    onChange: (v: string, options?: { immediate?: boolean }) => void;
     placeholder: string;
     SearchIcon: ComponentType<{ fontSize?: 'small' }>;
     ClearIcon: ComponentType<{ fontSize?: 'small' }>;
     variant?: ToolbarVariant;
+    searchVariant?: SearchVariant;
     sx?: SxProps<Theme>;
     className?: string;
     style?: CSSProperties;
 }): ReactNode {
     // sx/className/style come from `slotProps.searchInput` when the default search
     // is styled (not swapped) — forward them onto the root so that path isn't inert.
-    const { value, onChange, placeholder, SearchIcon, ClearIcon, variant = 'icon', sx, className, style } = props;
+    const { value, onChange, placeholder, SearchIcon, ClearIcon, variant = 'icon', searchVariant = 'field', sx, className, style } = props;
+    const alwaysOpen = searchVariant === 'field';
     const locale = useLocaleText();
     const [open, setOpen] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
     const hasText = value.length > 0;
-    const expanded = open || hasText;
+    const expanded = alwaysOpen || open || hasText;
 
     useEffect(() => {
         if (open) {
@@ -110,37 +123,54 @@ function ToolbarSearch(props: {
         }
     }, [open]);
 
+    const field = (
+        <TextField
+            inputRef={inputRef}
+            size="small"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') onChange((e.target as HTMLInputElement).value, { immediate: true }); }}
+            onBlur={() => { if (!hasText) setOpen(false); }}
+            placeholder={placeholder}
+            sx={alwaysOpen
+                ? { width: '100%', '& .MuiOutlinedInput-root': { borderRadius: 2, height: 36 } }
+                : { width: 240, '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+            {...textFieldInnerProps({
+                htmlInput: { 'aria-label': locale.toolbarSearch },
+                input: {
+                    startAdornment: (
+                        <InputAdornment position="start">
+                            <SearchIcon fontSize="small" />
+                        </InputAdornment>
+                    ),
+                    endAdornment: hasText ? (
+                        <InputAdornment position="end">
+                            <IconButton size="small" edge="end" aria-label={locale.clearSearch} onClick={() => { onChange('', { immediate: true }); setOpen(false); if (alwaysOpen) inputRef.current?.focus(); }}>
+                                <ClearIcon fontSize="small" />
+                            </IconButton>
+                        </InputAdornment>
+                    ) : null,
+                },
+            })}
+        />
+    );
+
+    if (alwaysOpen) {
+        // Shrinks on a narrow toolbar (down to 120px) before the buttons wrap.
+        return (
+            <Box className={className} style={style} sx={mergeSx({ display: 'inline-flex', alignItems: 'center', flex: '0 1 240px', minWidth: 120 }, sx)}>
+                {field}
+            </Box>
+        );
+    }
+
     return (
         <Box className={className} style={style} sx={mergeSx({ display: 'inline-flex', alignItems: 'center' }, sx)}>
             {!expanded ? (
                 <ToolbarButton variant={variant} icon={SearchIcon} label={locale.toolbarSearch} onClick={() => setOpen(true)} />
             ) : null}
             <Collapse in={expanded} orientation="horizontal" timeout={200} unmountOnExit>
-                <TextField
-                    inputRef={inputRef}
-                    size="small"
-                    value={value}
-                    onChange={(e) => onChange(e.target.value)}
-                    onBlur={() => { if (!hasText) setOpen(false); }}
-                    placeholder={placeholder}
-                    sx={{ width: 240, '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
-                    {...textFieldInnerProps({
-                        input: {
-                            startAdornment: (
-                                <InputAdornment position="start">
-                                    <SearchIcon fontSize="small" />
-                                </InputAdornment>
-                            ),
-                            endAdornment: hasText ? (
-                                <InputAdornment position="end">
-                                    <IconButton size="small" edge="end" aria-label={locale.clearSearch} onClick={() => { onChange(''); setOpen(false); }}>
-                                        <ClearIcon fontSize="small" />
-                                    </IconButton>
-                                </InputAdornment>
-                            ) : null,
-                        },
-                    })}
-                />
+                {field}
             </Collapse>
         </Box>
     );
@@ -160,10 +190,13 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
         resetActions,
         enableRefresh,
         enableSavedViews,
+        enableLayoutControl,
         enableListView,
         listView,
         onToggleListView,
         toolbarVariant = 'icon',
+        searchDebounceMs,
+        searchVariant,
         extraFilter,
         searchPlaceholder,
         slots,
@@ -181,6 +214,8 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
 
     const { api, derived, actions } = engine;
     const locale = engine.localeText;
+    // Menus are portaled to <body>, outside the grid root's dir attribute.
+    const direction = useTheme().direction;
     const densityLabel: Record<DataTableDensity, string> = {
         compact: locale.densityCompact,
         standard: locale.densityStandard,
@@ -203,10 +238,42 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [engine.signals.columnsPanelSignal]);
 
-    const onSearch = (value: string) => {
-        setSearch(value);
-        api.filtering.setGlobalFilter(value);
+    // Quick search. The field updates on every key; the engine (which re-filters every row
+    // in client mode) only after `searchDebounceMs`. Server mode already waits 400 ms before
+    // fetching, so it passes each change straight through and never stacks a second wait.
+    // Enter and clearing apply at once.
+    const serverSearch = engine.derived.isServerFiltering;
+    const debounceMs = serverSearch ? 0 : Math.max(0, searchDebounceMs ?? 200);
+    const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const pendingSearchRef = useRef<string | null>(null);
+    const commitSearch = (value: string) => {
+        if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+        searchTimerRef.current = null;
+        pendingSearchRef.current = null;
+        if (value !== (engine.state.globalFilter ?? '')) api.filtering.setGlobalFilter(value);
     };
+    const commitSearchRef = useRef(commitSearch);
+    commitSearchRef.current = commitSearch;
+    const onSearch = (value: string, options?: { immediate?: boolean }) => {
+        setSearch(value);
+        if (options?.immediate || debounceMs === 0 || value === '') {
+            commitSearch(value);
+            return;
+        }
+        pendingSearchRef.current = value;
+        if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+        searchTimerRef.current = setTimeout(() => commitSearchRef.current(value), debounceMs);
+    };
+    // A value still waiting when the toolbar unmounts is applied, not lost.
+    useEffect(() => () => {
+        if (pendingSearchRef.current !== null) commitSearchRef.current(pendingSearchRef.current);
+    }, []);
+    // The global filter changed from outside the field (reset, a saved view, the API):
+    // show it, unless the user is mid-typing (their pending value wins).
+    const engineSearch = engine.state.globalFilter ?? '';
+    useEffect(() => {
+        if (pendingSearchRef.current === null) setSearch(engineSearch);
+    }, [engineSearch]);
 
     const hasActionGroup = enableColumnFilter || enableColumnVisibility || enableColumnPinning || enableColumnReordering || enableDensitySelector || enableExport;
 
@@ -215,13 +282,15 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
     // swappable via slots.<key> and stylable via slotProps.<key>.
     const SearchInputCtl = slots?.searchInput ?? ToolbarSearch;
     const searchEl = enableGlobalFilter ? (
-        <SearchInputCtl value={search} onChange={onSearch} placeholder={searchPlaceholder ?? locale.searchPlaceholder} SearchIcon={SearchIcon} ClearIcon={ClearIcon} variant={toolbarVariant} {...slotProps?.searchInput} />
+        <SearchInputCtl value={search} onChange={onSearch} placeholder={searchPlaceholder ?? locale.searchPlaceholder} SearchIcon={SearchIcon} ClearIcon={ClearIcon} variant={toolbarVariant} searchVariant={searchVariant} {...slotProps?.searchInput} />
     ) : null;
 
     const extraFilterEl = extraFilter ? <Box sx={{ display: 'inline-flex', alignItems: 'center' }}>{extraFilter}</Box> : null;
 
     const ViewsCtl = slots?.viewsControl ?? ViewsControl;
     const viewsEl = enableSavedViews ? <ViewsCtl engine={engine} slots={slots} variant={toolbarVariant} {...slotProps?.viewsControl} /> : null;
+    const LayoutCtl = slots?.layoutControl ?? LayoutControl;
+    const layoutEl = enableLayoutControl ? <LayoutCtl engine={engine} slots={slots} variant={toolbarVariant} {...slotProps?.layoutControl} /> : null;
 
     const FilterCtl = slots?.columnFilterControl ?? ColumnFilterControl;
     const filterEl = enableColumnFilter ? <FilterCtl engine={engine} slots={slots} variant={toolbarVariant} {...slotProps?.columnFilterControl} /> : null;
@@ -253,7 +322,7 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
         ) : (
         <>
             <ToolbarButton variant={toolbarVariant} icon={DensityIcon} label={locale.toolbarDensity} onClick={(e: any) => setDensityAnchor(e.currentTarget)} {...slotProps?.densityControl} />
-            <Menu anchorEl={densityAnchor} open={!!densityAnchor} onClose={() => setDensityAnchor(null)} slotProps={menuSlotProps}>
+            <Menu dir={direction} anchorEl={densityAnchor} open={!!densityAnchor} onClose={() => setDensityAnchor(null)} slotProps={menuSlotProps}>
                 {(['compact', 'standard', 'comfortable'] as DataTableDensity[]).map((d) => {
                     const Icon = DENSITY_ICON[d];
                     const selected = derived.density === d;
@@ -283,7 +352,7 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
         ) : (
         <>
             <ToolbarButton variant={toolbarVariant} icon={ExportIcon} label={locale.toolbarExport} onClick={(e: any) => setExportAnchor(e.currentTarget)} {...slotProps?.exportButton} />
-            <Menu anchorEl={exportAnchor} open={!!exportAnchor} onClose={() => setExportAnchor(null)} slotProps={menuSlotProps}>
+            <Menu dir={direction} anchorEl={exportAnchor} open={!!exportAnchor} onClose={() => setExportAnchor(null)} slotProps={menuSlotProps}>
                 <ListSubheader sx={{ lineHeight: '32px', bgcolor: 'transparent' }}>{locale.exportAs}</ListSubheader>
                 <MenuItem onClick={() => { void api.export.exportCSV(); setExportAnchor(null); }}>
                     <ListItemIcon><ExportIcon fontSize="small" /></ListItemIcon>
@@ -344,6 +413,7 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
         const controls: DataTableToolbarControls = {
             search: searchEl,
             views: viewsEl,
+            layout: layoutEl,
             filter: filterEl,
             columns: columnsEl,
             density: densityEl,
@@ -367,6 +437,7 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
                 caller's `extraFilter` slot is pushed to the trailing edge. */}
             {searchEl}
             {viewsEl}
+            {layoutEl}
             {filterEl}
             {columnsEl}
             {densityEl}

@@ -50,12 +50,16 @@ export interface DataTableSlots {
     columnPinningControl?: ComponentType<any>;
     densityControl?: ComponentType<any>;
     viewsControl?: ComponentType<any>;
+    /** The Layout control (one saved layout); receives `{ engine, slots, variant }`. */
+    layoutControl?: ComponentType<any>;
     /** The grid ⇄ list view toggle (shown when `enableListView`). */
     viewModeToggle?: ComponentType<any>;
     resetButton?: ComponentType<any>;
     refreshButton?: ComponentType<any>;
     exportButton?: ComponentType<any>;
     bulkActionsToolbar?: ComponentType<any>;
+    /** Replaces the active-filter chips strip (`enableFilterChips`); receives `DataTableFilterChipsProps`. */
+    filterChips?: ComponentType<any>;
 
     // ── Icons ─────────────────────────────────────────────────
     // Swap in your own icon set (e.g. lucide). Defaults are built-in line icons
@@ -70,6 +74,7 @@ export interface DataTableSlots {
     columnsIcon?: ComponentType<any>; // columns menu (visibility + pinning)
     densityIcon?: ComponentType<any>; // density selector
     viewsIcon?: ComponentType<any>; // saved-views control
+    layoutIcon?: ComponentType<any>; // Layout control
     gridViewIcon?: ComponentType<any>; // list/grid toggle — grid mode
     listViewIcon?: ComponentType<any>; // list/grid toggle — list mode
     exportIcon?: ComponentType<any>; // export button + menu

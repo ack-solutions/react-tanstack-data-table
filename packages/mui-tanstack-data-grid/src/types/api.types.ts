@@ -4,8 +4,8 @@ import type { RowPinningState, SortingState, ColumnOrderState } from '@tanstack/
 
 import type { ColumnFilterState } from './filter.types';
 import type { SelectionState } from './selection.types';
-import type { ServerExportResult, ExportMode, ExportScope } from './export.types';
-import type { TableState, TableFilters, PaginationModel, PivotModel } from './state.types';
+import type { ExportMode, ExportScope } from './export.types';
+import type { TableState, PaginationModel, PivotModel } from './state.types';
 import type { DataTableDensity } from '../theme/tokens';
 import type { SavedView } from './views.types';
 
@@ -70,6 +70,25 @@ export interface SavedLayout {
     sorting?: SortingState;
     density?: DataTableDensity;
 }
+
+/**
+ * The single saved layout of the Layout control (`layoutSave`, `savedLayout`, `onLayoutSave`):
+ * the layout part of a {@link SavedLayout}. Query state (sorting, filters, search, page) is not
+ * part of it. `density` is omitted when the grid's density is a controlled prop.
+ */
+export interface DataTableLayout {
+    /** Hidden columns only (`{ id: false }`); a visible column is not listed. */
+    columnVisibility: Record<string, boolean>;
+    /** `[]` when the columns are in their original order. */
+    columnOrder: string[];
+    columnSizing: Record<string, number>;
+    columnPinning: ColumnPinningState;
+    grouping: string[];
+    density?: DataTableDensity;
+}
+
+/** The Layout control's save status. */
+export type LayoutSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 /** Imperative handle exposed via `apiRef`. */
 export interface DataTableApi<T extends Record<string, any> = any> {
@@ -326,6 +345,25 @@ export interface DataTableApi<T extends Record<string, any> = any> {
         saveLayout: () => SavedLayout;
         /** Apply a snapshot from `saveLayout()` (missing keys are left as they are). */
         restoreLayout: (layout: Partial<SavedLayout>) => void;
+        /**
+         * The Layout control's Save: keep the current layout as the saved one (browser storage,
+         * or `onLayoutSave`). Ignored while a save is pending or in pivot mode.
+         */
+        save: () => void;
+        /** Back to the saved layout (drops the unsaved changes). Never writes. */
+        discard: () => void;
+        /**
+         * Back to the ORIGINAL layout (`initialState`), hidden columns, density and grouping
+         * included; sorting, filters and the page are kept. Auto mode saves it as usual; manual
+         * mode leaves it unsaved until `save()`.
+         */
+        restoreOriginal: () => void;
+        /** The layout differs from the saved one. */
+        isDirty: () => boolean;
+        /** The saved layout (the original one when nothing is saved yet). */
+        getSavedLayout: () => DataTableLayout;
+        /** `idle` · `saving` · `saved` · `error`. */
+        getSaveStatus: () => LayoutSaveStatus;
     };
 
     /** Saved/named views — capture the current layout as a named preset and switch between them. */

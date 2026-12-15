@@ -39,6 +39,26 @@ const data = useMemo(() => transform(raw), [raw]); // only when the source chang
 <DataTable columns={columns} data={rows} getRowId={(row) => row.uuid} />
 ```
 
+`slots` and `slotProps` written inline in JSX are compared **by content**, so
+`slotProps={{ cell: { sx: { … } } }}` doesn't re-render every row on each parent render. A callback inside
+them is compared by identity: an inline `(ctx) => …` is a new function each render and re-renders the rows,
+so define it once (`useCallback` or module scope).
+
+## Quick search on large local data
+
+Typing in the toolbar search filters the rows once, 200 ms after the last key, instead of once per key
+(`searchDebounceMs`). On 50,000 local rows that is one filter pass for an 8-letter word instead of eight.
+Server mode is not delayed twice: it only uses its own 400 ms fetch delay.
+
+## Measuring
+
+The package has a benchmark (render counts, filter passes, server calls on 10,000 and 50,000 rows). Run it
+before and after a change to rows, memoisation, theming or filtering:
+
+```bash
+pnpm --filter @ackplus/mui-tanstack-data-grid run build && pnpm --filter @ackplus/mui-tanstack-data-grid run bench
+```
+
 ## Cheap cells
 
 Cells render often (scroll, sort, select). Keep them light:
@@ -63,6 +83,6 @@ real height to minimise scroll jitter until rows measure.
 
 ## Persistence writes
 
-[State persistence](/resources/state#4-persist-across-reloads) is **debounced** (300 ms default). Raise
+[State persistence](/resources/state#4-persist-across-reloads) is **debounced** (300 ms default). A change still waiting when the grid unmounts or the page closes is written then, not dropped. Raise
 `persist.debounceMs` for very chatty interactions, or narrow `persist.include` so only the slices you care
 about are written.

@@ -15,19 +15,27 @@ A lightweight, fully-featured React **data grid** built on the headless **TanSta
 
 <LiveDemo>{() => <FullDemo />}</LiveDemo>
 
+The demo above starts with a filter chip (Status equals Active): edit or remove it, select rows for the
+bulk bar, hide or resize a column, then open **Layout** in the toolbar to restore the original layout.
+
 ## Why this grid
 
 - **No HTML `<table>`** → reliable column sizing, smooth resize, and pixel-accurate pinning.
-- **Themeable like a MUI component** — inherits your MUI theme; override via `palette.tanstackDataGrid`,
-  `components.MuiTanstackDataGrid`, `--dt-*` tokens, or `sx`. Same surface as MUI X DataGrid.
-- **Everything included, free** — sorting, global + column filtering, pagination, selection + bulk
-  actions, pinning, reordering, resizing, row expansion, virtualization, CSV + lazy Excel export.
+- **Themeable like a MUI component** — inherits your MUI theme; pick [section variants](/theming#section-variants)
+  for the header, selection and bulk bar, then override via `palette.tanstackDataGrid`,
+  `components.MuiTanstackDataGrid`, `--dt-*` tokens, or `sx`.
+- **Everything included, free** — sorting, global + column filtering with
+  [filter chips](/features/filtering#active-filter-chips), pagination, selection + bulk actions, pinning,
+  reordering, resizing, row expansion, editing, row grouping, pivoting, virtualization, CSV + lazy Excel
+  export.
+- **Saves what users set up** — [one saved layout](/resources/state#saving-the-layout-the-layout-control) to the
+  browser or your backend, or [named views](/features/saved-views).
 - **Headless escape hatch** — drop the UI and use `useDataTable()` for full control.
 
 ## Install
 
 ```bash
-npm install @ackplus/mui-tanstack-data-grid
+npm install @ackplus/mui-tanstack-data-grid @tanstack/react-table@9
 ```
 
 Then head to [Getting Started](/getting-started).

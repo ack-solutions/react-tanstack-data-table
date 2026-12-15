@@ -1,5 +1,5 @@
-// MUI 6 moved inner-element props into `slotProps`; MUI 9 removed the old props; MUI 5 only
-// knows the old ones. The wrong form is silently ignored and leaks to the DOM. These checks
+// MUI 7 and 9 take inner-element props through `slotProps` (MUI 9 removed the old props).
+// The wrong form is silently ignored and leaks to the DOM. These checks
 // render the real MUI components with the grid's compat helpers and assert the prop lands
 // with no React warning — run them against every supported MUI major (scripts/compat-test.mjs).
 const test = require('node:test');

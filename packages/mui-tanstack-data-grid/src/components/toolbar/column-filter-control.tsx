@@ -26,7 +26,9 @@ export interface ColumnFilterControlProps<T extends Record<string, any>> {
 
 export function ColumnFilterControl<T extends Record<string, any>>({ engine, title, slots, variant = 'icon' }: ColumnFilterControlProps<T>): ReactElement {
     const locale = useLocaleText();
-    const menuHoriz = useTheme().direction === 'rtl' ? 'left' : 'right';
+    // `dir`: the popup is portaled to <body>, outside the grid root's own dir attribute.
+    const direction = useTheme().direction;
+    const menuHoriz = direction === 'rtl' ? 'left' : 'right';
     const table = engine.table as any;
     const FilterIcon = slots?.filterIcon ?? FilterFeatherIcon;
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -79,10 +81,11 @@ export function ColumnFilterControl<T extends Record<string, any>>({ engine, tit
 
     return (
         <>
-            <Box component="span" ref={triggerRef} sx={{ display: 'inline-flex' }}>
+            <Box component="span" ref={triggerRef} data-filter-button="" sx={{ display: 'inline-flex' }}>
                 <ToolbarButton variant={variant} icon={FilterIcon} label={locale.filterButton} badge={activeCount} onClick={(e: any) => setAnchor(e.currentTarget)} />
             </Box>
             <Popover
+                dir={direction}
                 open={open}
                 anchorEl={anchor}
                 onClose={close}
@@ -97,7 +100,7 @@ export function ColumnFilterControl<T extends Record<string, any>>({ engine, tit
                     addFilterIcon={slots?.addFilterIcon}
                     clearIcon={slots?.clearIcon}
                     onDone={() => { didAutoAdd.current = true; close(); }}
-                    sx={{ p: 2, minWidth: 440, maxWidth: 640 }}
+                    sx={{ p: 2, minWidth: 'min(440px, calc(100vw - 32px))', maxWidth: 'min(640px, calc(100vw - 32px))', boxSizing: 'border-box' }}
                 />
             </Popover>
         </>

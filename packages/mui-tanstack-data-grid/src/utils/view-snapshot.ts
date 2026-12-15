@@ -11,6 +11,7 @@
 import type { TableState } from '../types/state.types';
 import type { DataTableDensity } from '../theme/tokens';
 import type { ViewBody } from '../types/views.types';
+import type { DataTableLayout } from '../types/api.types';
 
 /** JSON with object keys sorted recursively → structurally-equal values stringify equal. */
 export function stableStringify(value: unknown): string {
@@ -43,5 +44,26 @@ export function buildViewSnapshot(state: Partial<TableState>, density?: DataTabl
         ...(state.grouping?.length ? { grouping: state.grouping } : {}),
         ...(state.pivot ? { pivot: state.pivot } : {}),
         ...(density !== undefined ? { density } : {}),
+    };
+}
+
+/**
+ * The layout part of a snapshot (the Layout control's unit), normalised so equal-looking
+ * layouts compare equal: a visible column isn't listed in `columnVisibility`, an order equal to
+ * the columns' own order is `[]`, `grouping` is always an array. `density` stays only when the
+ * snapshot has it (it is left out when density is a controlled prop).
+ */
+export function pickLayout(body: Partial<ViewBody>, defaultOrder: string[]): DataTableLayout {
+    const visibility: Record<string, boolean> = {};
+    for (const [id, visible] of Object.entries(body.columnVisibility ?? {})) if (visible === false) visibility[id] = false;
+    const order = body.columnOrder ?? [];
+    const isDefaultOrder = order.length === 0 || (order.length === defaultOrder.length && order.every((id, i) => id === defaultOrder[i]));
+    return {
+        columnVisibility: visibility,
+        columnOrder: isDefaultOrder ? [] : [...order],
+        columnSizing: { ...(body.columnSizing ?? {}) },
+        columnPinning: { left: [...(body.columnPinning?.left ?? [])], right: [...(body.columnPinning?.right ?? [])] },
+        grouping: [...(body.grouping ?? [])],
+        ...(body.density !== undefined ? { density: body.density } : {}),
     };
 }

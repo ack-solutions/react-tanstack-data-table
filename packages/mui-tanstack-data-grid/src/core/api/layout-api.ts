@@ -12,7 +12,7 @@ import type { DataTableApi } from '../../types/api.types';
 import type { EngineApiContext } from './context';
 
 export function installLayoutApi<T extends Record<string, any>>(api: DataTableApi<T>, ctx: EngineApiContext<T>): void {
-    const { activeViewIdRef, controlledDensity, dispatch, enablePagination, initialColumnPinning, initialDensity, initialRowPinning, initialStateConfig, onActiveViewChangeRef, onColumnOrderChangeRef, onColumnPinningChangeRef, onColumnSizingChangeRef, onRowPinningChangeRef, onRowGroupingChangeRef, onSortingChangeRef, onViewsChangeRef, resetAllAndReload, savedViewsRef, setViewsFile, tableRef, uiRef, viewsControlledRef } = ctx;
+    const { activeViewIdRef, controlledDensity, dispatch, layoutControllerRef, enablePagination, initialColumnPinning, initialDensity, initialRowPinning, initialStateConfig, onActiveViewChangeRef, onColumnOrderChangeRef, onColumnPinningChangeRef, onColumnSizingChangeRef, onRowPinningChangeRef, onRowGroupingChangeRef, onSortingChangeRef, onViewsChangeRef, resetAllAndReload, savedViewsRef, setViewsFile, tableRef, uiRef, viewsControlledRef } = ctx;
     // Density is captured only when the engine owns it (omit when controlled — the
     // engine can't restore a controlled density prop, so a view must not claim to).
     // The table state plus the pivot, which lives in the grid's own state (TanStack has no pivot).
@@ -89,6 +89,13 @@ export function installLayoutApi<T extends Record<string, any>>(api: DataTableAp
             api.layout.resetLayout();
             resetAllAndReload();
         },
+        // The Layout control's one saved layout (state + rules in core/use-layout-save.ts).
+        save: () => layoutControllerRef.current?.save(),
+        discard: () => layoutControllerRef.current?.discard(),
+        restoreOriginal: () => layoutControllerRef.current?.restoreOriginal(),
+        isDirty: () => !!layoutControllerRef.current?.dirty,
+        getSavedLayout: () => layoutControllerRef.current!.baseline,
+        getSaveStatus: () => layoutControllerRef.current?.status ?? 'idle',
     };
 
     // Saved/named views — thin wrapper over api.layout (capture/restore the full

@@ -79,12 +79,39 @@ test('hiding a column, sorting, and paging update the rows', () => {
 
 test('striped and hover props re-render the rows', () => {
     const columns = [{ accessorKey: 'name', header: 'Name' }];
-    const r = mount({ columns, striped: false });
-    // Emotion inserts rules through the CSSOM (no <style> text), so read the sheets.
-    const stripeRule = () => [...document.styleSheets].some((ss) => [...ss.cssRules].some((rule) => rule.cssText.includes('var(--dt-row-bg-stripe)')));
-    assert.equal(stripeRule(), false);
-    r.update({ columns, striped: true });
-    assert.equal(stripeRule(), true);
+    const r = mount({ columns, striped: false, hover: true });
+    const rows = () => [...r.container.querySelectorAll('[role="row"][aria-rowindex]')].filter((row) => row.querySelector('[role="gridcell"]'));
+    assert.equal(rows().filter((row) => row.hasAttribute('data-stripe')).length, 0);
+    assert.equal(rows().filter((row) => row.hasAttribute('data-hover')).length, 30);
+    r.update({ columns, striped: true, hover: false });
+    assert.equal(rows().filter((row) => row.hasAttribute('data-stripe')).length, 15, 'every odd row is striped');
+    assert.equal(rows().filter((row) => row.hasAttribute('data-hover')).length, 0);
+});
+
+test('inline slots / slotProps with the same content do not re-render the rows', () => {
+    let renders = 0;
+    const columns = [{ id: 'n', header: 'N', accessorKey: 'name', cell: (c) => { renders += 1; return c.getValue(); } }];
+    const props = () => ({ columns, slotProps: { cell: { sx: { color: 'inherit' }, 'data-x': '1' } }, slots: {} });
+    const r = mount(props());
+    renders = 0;
+    r.update(props());
+    assert.equal(renders, 0, 'structurally equal inline objects keep the rows memoised');
+});
+
+test('a real change to slots / slotProps still re-renders the rows', () => {
+    const columns = [{ accessorKey: 'name', header: 'Name' }];
+    const r = mount({ columns, slotProps: { cell: { 'data-v': 'a' } } });
+    const cell = () => cellAt(r.container, 0, 'name');
+    assert.equal(cell().getAttribute('data-v'), 'a');
+    r.update({ columns, slotProps: { cell: { 'data-v': 'b' } } });
+    assert.equal(cell().getAttribute('data-v'), 'b', 'a new slotProps value reaches every row');
+    const Cell = React.forwardRef((p, ref) => React.createElement('div', { ...p, ref, 'data-custom': 'yes' }));
+    r.update({ columns, slotProps: { cell: { 'data-v': 'b' } }, slots: { cell: Cell } });
+    assert.equal(cell().getAttribute('data-custom'), 'yes', 'a new slots.cell component reaches every row');
+    const onClick = () => {};
+    r.update({ columns, slotProps: { cell: { 'data-v': 'b', onClick } }, slots: { cell: Cell } });
+    r.update({ columns, slotProps: { cell: { 'data-v': 'b', onClick: () => {} } }, slots: { cell: Cell } });
+    assert.equal(cell().getAttribute('data-v'), 'b');
 });
 
 test('expanding a row shows its detail panel', async () => {
@@ -111,4 +138,19 @@ test('pinned rows still update (they render through the same path)', () => {
     assert.ok(pinnedBox(), 'row 5 is pinned to the top band');
     fireEvent.click(pinnedBox());
     assert.equal(pinnedBox().checked, true);
+});
+
+test('new data and a theme change still reach the memoised rows', () => {
+    const { ThemeProvider, createTheme, useTheme } = require(require.resolve('@mui/material/styles', { paths: [process.cwd()] }));
+    const ThemedCell = () => React.createElement('span', { 'data-primary': useTheme().palette.primary.main });
+    const columns = [{ accessorKey: 'name', header: 'Name' }, { id: 't', header: 'T', cell: () => React.createElement(ThemedCell) }];
+    const el = (theme, rows) => React.createElement(ThemeProvider, { theme }, React.createElement(DataTable, { columns, data: rows }));
+    const r = render(el(createTheme(), data));
+    const first = () => r.container.querySelector('[role="gridcell"][data-col-id="name"]').textContent;
+    const primary = () => r.container.querySelector('[data-primary]').getAttribute('data-primary');
+    assert.equal(first(), 'R1');
+    r.rerender(el(createTheme(), data.map((d) => ({ ...d, name: `${d.name}!` }))));
+    assert.equal(first(), 'R1!', 'new data reaches the rows');
+    r.rerender(el(createTheme({ palette: { primary: { main: '#ff0000' } } }), data.map((d) => ({ ...d, name: `${d.name}!` }))));
+    assert.equal(primary(), '#ff0000', 'a theme change reaches the cells');
 });

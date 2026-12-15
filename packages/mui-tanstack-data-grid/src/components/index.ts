@@ -6,3 +6,4 @@ export * from './toolbar/bulk-actions-toolbar';
 export * from './toolbar/column-filter-control';
 export * from './filters';
 export * from './panels';
+export * from './toolbar/filter-chips';

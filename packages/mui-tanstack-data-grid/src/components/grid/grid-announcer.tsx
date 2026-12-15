@@ -24,7 +24,11 @@ const srOnly = {
     border: 0,
 } as const;
 
-export function GridAnnouncer<T extends Record<string, any>>({ engine }: { engine: UseDataTableResult<T> }): ReactElement {
+export function GridAnnouncer<T extends Record<string, any>>({ engine, filterChipCount }: {
+    engine: UseDataTableResult<T>;
+    /** The number of chips in the filter chips strip; undefined when the strip is off. */
+    filterChipCount?: number;
+}): ReactElement {
     const locale = engine.localeText;
     const { table } = engine;
     const sorting = engine.state.sorting;
@@ -40,7 +44,8 @@ export function GridAnnouncer<T extends Record<string, any>>({ engine }: { engin
     const sortKey = sorting.map((s) => `${s.id}:${s.desc ? 'd' : 'a'}`).join(',');
     const filterKey = `${globalFilter ?? ''}|${JSON.stringify(columnFilter?.filters ?? [])}`;
     const pageKey = `${pageIndex}/${pageSize}`;
-    const prev = useRef({ sort: sortKey, filter: filterKey, page: pageKey, sel: selected });
+    const chips = filterChipCount ?? -1;
+    const prev = useRef({ sort: sortKey, filter: filterKey, page: pageKey, sel: selected, chips });
 
     useEffect(() => {
         const p = prev.current;
@@ -48,14 +53,17 @@ export function GridAnnouncer<T extends Record<string, any>>({ engine }: { engin
         const filterChanged = p.filter !== filterKey;
         const pageChanged = p.page !== pageKey;
         const selChanged = p.sel !== selected;
-        prev.current = { sort: sortKey, filter: filterKey, page: pageKey, sel: selected };
-        if (!sortChanged && !filterChanged && !pageChanged && !selChanged) return; // first render / no-op
+        // A chip added or removed (grid rules or the app's external filters) is announced first.
+        const chipsChanged = chips >= 0 && p.chips >= 0 && p.chips !== chips;
+        prev.current = { sort: sortKey, filter: filterKey, page: pageKey, sel: selected, chips };
+        if (!sortChanged && !filterChanged && !pageChanged && !selChanged && !chipsChanged) return; // first render / no-op
 
         let msg = '';
-        if (filterChanged) {
+        if (filterChanged || chipsChanged) {
             // Post-filter count (pre-pagination), NOT the unfiltered grand total.
             const filtered = ((table as any).getPrePaginationRowModel?.() ?? table.getRowModel()).rows.length;
-            msg = locale.announceFilteredRows(filtered);
+            const rowsMsg = filterChanged ? locale.announceFilteredRows(filtered) : '';
+            msg = chipsChanged ? [locale.announceFilterChips(chips), rowsMsg].filter(Boolean).join('. ') : rowsMsg;
         } else if (sortChanged) {
             const s = sorting[0];
             if (!s) {
@@ -73,7 +81,7 @@ export function GridAnnouncer<T extends Record<string, any>>({ engine }: { engin
         }
         if (msg) setMessage(msg);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [sortKey, filterKey, pageKey, selected]);
+    }, [sortKey, filterKey, pageKey, selected, chips]);
 
     return <Box aria-live="polite" aria-atomic="true" sx={srOnly}>{message}</Box>;
 }

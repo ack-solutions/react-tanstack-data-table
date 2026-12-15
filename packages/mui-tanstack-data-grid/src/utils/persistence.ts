@@ -42,6 +42,12 @@ export const DEFAULT_PERSIST_KEYS: (keyof TableState)[] = [
     'density',
 ];
 
+/**
+ * The LAYOUT part of the state (the Layout control saves these; Restore original resets them).
+ * Everything else that persists (sorting, filters, search, page) is query state.
+ */
+export const LAYOUT_KEYS = ['columnVisibility', 'columnSizing', 'columnOrder', 'columnPinning', 'density', 'grouping'] as const;
+
 const storageKey = (key: string) => `dt:${key}`;
 // Saved views live under a SEPARATE key — the live state blob (storageKey) is
 // rewritten wholesale on every change and would otherwise clobber the views list.
@@ -78,16 +84,17 @@ export function writePersistedState(
     key: string | undefined,
     state: Partial<TableState>,
     include: (keyof TableState)[],
-): void {
-    if (!storage || !key) return;
+): boolean {
+    if (!storage || !key) return false;
     const snapshot: Partial<TableState> = {};
     for (const k of include) {
         if (state[k] !== undefined) (snapshot as Record<string, unknown>)[k] = state[k];
     }
     try {
         storage.setItem(storageKey(key), JSON.stringify(snapshot));
+        return true;
     } catch {
-        /* quota exceeded / disabled — ignore */
+        return false; // quota exceeded / disabled: the caller decides (the Layout control reports it)
     }
 }
 

@@ -125,7 +125,8 @@ export function FilterPanelContent({ table, locale, heading, addFilterIcon, clea
                     const operators = filter.columnId ? operatorsFor(filter.columnId) : [];
                     const needsValue = !NO_VALUE_OPS.includes(filter.operator);
                     return (
-                        <Stack key={filter.id} direction="row" spacing={1} alignItems="center">
+                        // Wraps on a narrow screen (a phone) instead of overflowing the popover.
+                        <Stack key={filter.id} direction="row" spacing={1} useFlexGap alignItems="center" sx={{ flexWrap: 'wrap' }}>
                             <FormControl size="small" sx={{ minWidth: 120 }}>
                                 <InputLabel>{locale.filterColumn}</InputLabel>
                                 <Select value={filter.columnId || ''} label={locale.filterColumn} onChange={(e) => handleColumnChange(filter.id, e.target.value as string, filter)}>

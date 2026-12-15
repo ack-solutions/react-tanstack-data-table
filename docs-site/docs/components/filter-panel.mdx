@@ -52,3 +52,14 @@ function UsersPage() {
 
 To build a filter UI of your own, use [`useGridApi(apiRef)`](/components/columns-panel#building-your-own)
 with the [`filtering` API](/api/api-ref).
+
+## Active filter chips anywhere
+
+`<GridFilterChips apiRef={apiRef} />` renders the [active-filter chips](/features/filtering#active-filter-chips)
+outside the grid, for example in a page header. It edits the same filter state, takes `externalFilters`, and
+renders nothing while there is no filter to show.
+
+```tsx
+<GridFilterChips apiRef={apiRef} externalFilters={pageFilters} />
+<DataTable apiRef={apiRef} columns={columns} data={rows} enableColumnFilter />
+```

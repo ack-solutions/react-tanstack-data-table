@@ -24,7 +24,9 @@ export interface ActionsCellProps<T extends Record<string, any>> {
 export function ActionsCell<T extends Record<string, any>>({ row, getRowActions, display = 'auto', moreIcon }: ActionsCellProps<T>): ReactElement | null {
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
     const locale = useLocaleText();
-    const menuHoriz = useTheme().direction === 'rtl' ? 'left' : 'right';
+    // `dir`: the popup is portaled to <body>, outside the grid root's own dir attribute.
+    const direction = useTheme().direction;
+    const menuHoriz = direction === 'rtl' ? 'left' : 'right';
     const actions = (getRowActions(row) || []).filter((a) => !a.hidden);
     if (!actions.length) return null;
 
@@ -75,6 +77,7 @@ export function ActionsCell<T extends Record<string, any>>({ row, getRowActions,
                 <MoreIcon fontSize="small" />
             </IconButton>
             <Menu
+                dir={direction}
                 id="dt-row-actions-menu"
                 anchorEl={anchor}
                 open={!!anchor}

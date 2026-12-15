@@ -4,6 +4,7 @@
  * to close over, so behaviour is unchanged. Refs hold "latest" values; plain fields are the
  * values of the render that (re)built the API.
  */
+import type { LayoutSaveController } from '../use-layout-save';
 import type { ColumnPinningState, TableOf } from '../../types/tanstack.types';
 import type { ColumnOrderState, PaginationState, RowPinningState, SortingState } from '@tanstack/react-table';
 import type { Dispatch, SetStateAction } from 'react';
@@ -64,6 +65,8 @@ export interface EngineApiContext<T extends Record<string, any>> {
     initialRowPinning: RowPinningState;
     initialDensity: DataTableDensity;
     controlledDensity: DataTableDensity | undefined;
+    /** The Layout control (one saved layout); set every render. */
+    layoutControllerRef: Ref<LayoutSaveController | null>;
 
     // ── engine actions ─────────────────────────────────────────────────────────────────
     triggerRefresh: (options?: boolean | DataRefreshOptions, fallbackReason?: string) => Promise<void>;

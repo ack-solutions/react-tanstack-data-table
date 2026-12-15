@@ -22,6 +22,26 @@ export const DEFAULT_LOCALE_TEXT: DataTableLocaleText = {
     densityComfortable: 'Comfortable',
 
     // Saved views
+    toolbarLayout: 'Layout',
+    layoutButtonDirty: 'Layout, unsaved changes',
+    layoutSavedAutomatically: 'Saved automatically',
+    layoutUnsaved: 'Unsaved changes',
+    layoutSaving: 'Saving…',
+    layoutSaved: 'Layout saved',
+    layoutSaveError: "Couldn't save the layout",
+    layoutRetry: 'Try again',
+    layoutSave: 'Save layout',
+    layoutDiscard: 'Discard changes',
+    layoutRestoreOriginal: 'Restore original layout',
+    layoutPivotBlocked: 'Turn off pivot mode to save the layout',
+    layoutParts: {
+        columnVisibility: 'Hidden columns',
+        columnSizing: 'Column widths',
+        columnOrder: 'Column order',
+        columnPinning: 'Pinned columns',
+        density: 'Density',
+        grouping: 'Grouping',
+    },
     viewsDefault: 'Default',
     viewsSaveAs: 'Save current as…',
     viewsUpdate: 'Update current view',
@@ -57,6 +77,10 @@ export const DEFAULT_LOCALE_TEXT: DataTableLocaleText = {
     filterRemove: 'Remove filter',
     filterApply: 'Apply',
     filterClearAll: 'Clear all',
+    filterChipsLabel: 'Active filters',
+    filterChipsClearAll: 'Clear all',
+    filterChipEdit: (label) => `Edit filter: ${label}`,
+    filterChipRemove: (label) => `Remove filter: ${label}`,
     rangeFrom: 'From',
     rangeTo: 'To',
     booleanAny: 'Any',
@@ -129,18 +153,20 @@ export const DEFAULT_LOCALE_TEXT: DataTableLocaleText = {
     // Screen-reader announcements (aria-live)
     announceSort: (column, direction) => (direction === 'none' ? 'Sorting cleared' : `Sorted by ${column}, ${direction}`),
     announceFilteredRows: (count) => `${count} rows after filter`,
+    announceFilterChips: (count) => (count === 1 ? '1 filter applied' : `${count} filters applied`),
     announcePage: (page, pageCount) => `Page ${page} of ${pageCount}`,
 };
 
 /** English locale (independent copy of the defaults), for `localeText={enUS}`. */
-export const enUS: DataTableLocaleText = { ...DEFAULT_LOCALE_TEXT, operators: { ...DEFAULT_LOCALE_TEXT.operators } };
+export const enUS: DataTableLocaleText = { ...DEFAULT_LOCALE_TEXT, operators: { ...DEFAULT_LOCALE_TEXT.operators }, layoutParts: { ...DEFAULT_LOCALE_TEXT.layoutParts } };
 
-/** Merge a partial override over the English defaults (deep for `operators`). */
+/** Merge a partial override over the English defaults (deep for `operators` and `layoutParts`). */
 export function resolveLocaleText(localeText?: Partial<DataTableLocaleText>): DataTableLocaleText {
     if (!localeText) return DEFAULT_LOCALE_TEXT;
     return {
         ...DEFAULT_LOCALE_TEXT,
         ...localeText,
         operators: { ...DEFAULT_LOCALE_TEXT.operators, ...localeText.operators },
+        layoutParts: { ...DEFAULT_LOCALE_TEXT.layoutParts, ...localeText.layoutParts },
     };
 }

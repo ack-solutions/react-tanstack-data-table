@@ -6,9 +6,35 @@ sidebar_label: Migration
 
 # Migration
 
+- **[From 2.0 to 2.1](#from-20-to-21)**: a refreshed default look, no code changes.
 - **[From 1.x to 2.0](#from-1x-to-20)** of this package (TanStack Table 9).
 - **[From `@ackplus/react-tanstack-data-table`](#from-ackplusreact-tanstack-data-table)**, the deprecated
   predecessor.
+
+## From 2.0 to 2.1
+
+2.1 needs no code changes. Its **default look** changes:
+
+| Part | 2.0 | 2.1 |
+| --- | --- | --- |
+| Header height (compact / standard / comfortable) | 40 / 52 / 64 px, with the cell's vertical padding | 36 / 44 / 52 px, with its own smaller padding (`--dt-header-padding-y`) |
+| Lines between rows | `--dt-border-color` | a lighter shade of it (`--dt-row-border`) |
+| Selected rows | `action.selected` grey | a primary tint (`variants.selection: 'tint'`) |
+| Bulk actions bar | primary fill | a primary tint (`variants.bulkBar: 'soft'`) |
+| Quick search | an icon that expands | a visible field (`searchVariant: 'field'`) |
+| Focus ring with a light primary colour (orange, yellow, cyan…) | `primary.main` (can be under 3:1) | a darker shade of it (`--dt-focus-ring`); colours that already pass are unchanged |
+| Toolbar of a grid with `stateKey` | no layout button | a **Layout** button (Restore original layout); `enableLayoutControl={false}` hides it |
+
+To keep the 2.0 look, add the configuration from
+[Theming: restore the 2.0 look](/theming#restore-the-20-look) to your theme.
+
+These behaviour changes come with it:
+
+- Quick search on local data filters 200 ms after the last key (`searchDebounceMs`), and
+  `onGlobalFilterChange` fires then. `searchDebounceMs={0}` restores per-key filtering.
+- With `stateKey`, every reset returns to `initialState`, not to the saved layout. That is the fix for
+  "Reset does nothing after a reload"; if your app relied on the old behaviour, restore the saved layout
+  with `api.layout.restoreLayout()`.
 
 ## From 1.x to 2.0
 

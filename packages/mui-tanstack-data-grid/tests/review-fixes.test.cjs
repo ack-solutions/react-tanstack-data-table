@@ -144,13 +144,13 @@ const data = [{ id: 1, name: 'Alice' }, { id: 2, name: 'Bob' }];
 const render = (props) => renderToStaticMarkup(React.createElement(DataTable, { columns, data, ...props }));
 
 test('enableStripes → striped', () => {
-    assert.match(render({ enableStripes: true }), /--dt-row-bg:var\(--dt-row-bg-stripe\)/);
-    assert.doesNotMatch(render({}), /--dt-row-bg:var\(--dt-row-bg-stripe\)/);
-    assert.doesNotMatch(render({ enableStripes: true, striped: false }), /--dt-row-bg-stripe\)/, 'the new name wins');
+    assert.match(render({ enableStripes: true }), /data-stripe="true"/);
+    assert.doesNotMatch(render({}), /data-stripe=/);
+    assert.doesNotMatch(render({ enableStripes: true, striped: false }), /data-stripe=/, 'the new name wins');
 });
 
 test('enableHover={false} → hover={false}', () => {
-    const rowHover = /:hover\{--dt-row-bg:var\(--dt-row-bg-hover\)/;
+    const rowHover = /data-hover="true"/;
     assert.match(render({}), rowHover, 'hover is on by default');
     assert.doesNotMatch(render({ enableHover: false }), rowHover);
 });

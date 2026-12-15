@@ -8,6 +8,7 @@ import type { ThemeOptions } from '@mui/material/styles';
 import type { TanstackDataGridPalette } from './palette';
 import type { DataTableClassKey } from './mui-augmentation';
 import type { DataTableProps } from '../types/data-table.types';
+import type { DataTableVariants } from './tokens';
 
 export interface CreateDataTableThemeOptions {
     /** Grid palette overrides (applied to the light scheme, and dark unless `darkPalette` is set). */
@@ -15,11 +16,16 @@ export interface CreateDataTableThemeOptions {
     /** Dark-scheme grid palette overrides. Defaults to `palette`. */
     darkPalette?: Partial<TanstackDataGridPalette>;
     defaultProps?: Partial<DataTableProps<any>>;
+    /** App-wide section looks (written to `defaultProps.variants`; a grid's own `variants` prop merges over them key by key). */
+    variants?: DataTableVariants;
     styleOverrides?: Partial<Record<DataTableClassKey, any>>;
 }
 
 export function createDataTableTheme(options: CreateDataTableThemeOptions = {}): ThemeOptions {
-    const { palette, darkPalette, defaultProps, styleOverrides } = options;
+    const { palette, darkPalette, variants, styleOverrides } = options;
+    const defaultProps = variants
+        ? { ...options.defaultProps, variants: { ...options.defaultProps?.variants, ...variants } }
+        : options.defaultProps;
 
     const result: ThemeOptions = {
         components: {

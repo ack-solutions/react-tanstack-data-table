@@ -4,7 +4,7 @@ title: Theming
 ---
 
 import LiveDemo from '@site/src/demo/LiveDemo';
-import { ThemingDemo, DarkModeDemo, RtlDemo } from '@site/src/demo/demos';
+import { ThemingDemo, ThemeSetupDemo, DarkModeDemo, RtlDemo } from '@site/src/demo/demos';
 
 # Theming
 
@@ -49,8 +49,60 @@ The grid below is the same one, rendered under that theme:
 `styleOverrides` takes one key per part of the grid: `root`, `toolbar`, `bulkActionsToolbar`, `scroller`,
 `grid`, `header`, `headerRow`, `headerCell`, `body`, `row`, `cell`, `cellContent`, `listItem`,
 `pinnedTopBand`, `pinnedBottomBand`, `detailPanel`, `footerRow`, `footer`, `pagination`, `loadingOverlay`,
-`noRowsOverlay` and `errorOverlay`, plus `columnsPanel` and `filterPanel` for the standalone
+`noRowsOverlay`, `errorOverlay` and `filterChips`, plus `columnsPanel` and `filterPanel` for the standalone
 [Columns](/components/columns-panel) and [Filter](/components/filter-panel) panels.
+
+### Section variants
+
+A variant is a named look for one section of the grid. It only sets `--dt-*` tokens (no markup changes), so
+slots work with every variant and a token you set yourself still wins.
+
+| Section | `variants` key | Values (default first) |
+| --- | --- | --- |
+| Header band | `header` | `'subtle'` grey band · `'plain'` paper with a strong bottom rule · `'tinted'` primary tint |
+| Selected rows | `selection` | `'tint'` primary tint · `'neutral'` `action.selected` grey |
+| Bulk actions bar | `bulkBar` | `'soft'` primary tint · `'solid'` primary fill · `'neutral'` dark bar |
+
+Set them app-wide with `createDataTableTheme({ variants })`, or per grid with the `variants` prop. The prop
+merges over the theme **key by key**: `variants={{ header: 'tinted' }}` keeps the theme's `selection` and
+`bulkBar`.
+
+```ts
+const theme = createTheme(createDataTableTheme({ variants: { header: 'plain', bulkBar: 'solid' } }));
+
+<DataTable variants={{ header: 'tinted' }} … />   // this grid only
+```
+
+Tints come from your `palette.primary` and stay opaque (the header is sticky and the bulk bar overlays the
+toolbar). Every variant has light and dark values; text on a tint passes WCAG AA (≥ 5:1) with every MUI
+preset colour. Try them, with your own primary colour:
+
+<LiveDemo>{() => <ThemeSetupDemo />}</LiveDemo>
+
+### Restore the 2.0 look
+
+2.1 changed the default look: a shorter header (36 / 44 / 52 px), lighter lines between rows, tinted
+selected rows, a soft bulk bar, a visible search field and a Layout button on grids with `stateKey`. This one configuration brings the 2.0 look back
+in every density. It uses only the normal theme options:
+
+```ts
+createDataTableTheme({
+  variants: { header: 'subtle', selection: 'neutral', bulkBar: 'solid' },
+  defaultProps: {
+    searchVariant: 'collapsed',                               // search icon that expands
+    enableLayoutControl: false,                               // no Layout button (grids with stateKey)
+  },
+  styleOverrides: {
+    root: {
+      '--dt-row-border': '1px solid var(--dt-border-color)',  // row lines as dark as the frame
+      '--dt-header-padding-y': 'var(--dt-cell-padding-y)',    // header padding = cell padding
+      '&[data-density="compact"]': { '--dt-header-height': '40px' },
+      '&[data-density="standard"]': { '--dt-header-height': '52px' },
+      '&[data-density="comfortable"]': { '--dt-header-height': '64px' },
+    },
+  },
+})
+```
 
 ## 3. Design tokens (CSS variables)
 
@@ -65,17 +117,49 @@ rounded corners — so you don't need to wrap it in your own `<Paper>`. Drop the
 | --- | --- |
 | `--dt-border-color` | `palette.divider` |
 | `--dt-header-bg` | `palette.grey[50]` (light) / `palette.grey[900]` (dark) |
-| `--dt-header-color` | `palette.text.secondary` |
+| `--dt-header-color` | `palette.text.primary` |
+| `--dt-row-bg` | `palette.background.paper` (a row's background; striped, hovered and selected rows replace it) |
 | `--dt-row-bg-hover` | `palette.action.hover` |
 | `--dt-row-bg-selected` | `palette.action.selected` |
 | `--dt-bulkbar-bg` / `--dt-bulkbar-fg` | `palette.primary.main` / `palette.primary.contrastText` (the selection bar) |
 | `--dt-row-bg-stripe` | subtle tint (used when `striped`) |
-| `--dt-row-height`, `--dt-header-height`, `--dt-cell-padding-x`, `--dt-cell-padding-y` | density preset |
-| `--dt-resize-handle` | `palette.primary.main` (resize handle, focus ring, drop target, editing ring) |
+| `--dt-row-height`, `--dt-header-height`, `--dt-cell-padding-x`, `--dt-cell-padding-y`, `--dt-header-padding-y` | density preset (row 36 / 48 / 60 px, header 36 / 44 / 52 px; both are minimums, content can grow them) |
+| `--dt-header-border` | `1px solid var(--dt-border-color)` — the header's bottom rule (a `border` shorthand) |
+| `--dt-row-border` | a lighter `--dt-border-color` — the line between rows (a `border` shorthand; `none` drops it) |
+| `--dt-resize-handle` | `palette.primary.main` (resize handle, drop target, editing ring) |
+| `--dt-focus-ring` | the keyboard focus ring on cells, headers and filter chips. `palette.primary.main` when it has 3:1 contrast with the grid's surfaces (the paper and the primary tints), else a darker shade (light scheme) or lighter shade (dark scheme) of it, so a light primary such as orange or yellow still gives a visible ring. Set it with `palette.tanstackDataGrid.focusRing` or the token. |
 | `--dt-z-header` / `--dt-z-pinned` / `--dt-z-row-pinned` | `3` / `2` / `4` — stacking of the sticky header, pinned columns, and pinned row bands |
 | `--dt-font-size` | density preset |
 | `--dt-radius` | `theme.shape.borderRadius` (floored at 8px) |
 | `--dt-pinned-bg` / `--dt-pinned-shadow` | `palette.background.paper` / a soft black — pinned columns ([styling](/features/pinning#edge-shadow--styling)) |
+
+### Which override wins
+
+The token defaults are CSS on the grid root with **zero specificity**, never inline styles, so every way of
+setting a token beats them. From weakest to strongest:
+
+1. the built-in default (from your MUI theme), per density and per light / dark scheme;
+2. `palette.tanstackDataGrid.*`;
+3. `components.MuiTanstackDataGrid.styleOverrides.root`;
+4. `sx` on the grid;
+5. `slotProps.root.style` (an inline style).
+
+The `rowHeight` prop is a per-grid setting: it sets `--dt-row-height` inline, and only
+`slotProps.root.style` overrides it.
+
+Density is a `data-density` attribute on the root (`compact`, `standard`, `comfortable`). A plain override
+applies to every density; to change one density only, target the attribute:
+
+```ts
+createTheme({ components: { MuiTanstackDataGrid: { styleOverrides: { root: {
+  '--dt-border-color': '#e3e8ef',                                  // every density
+  '&[data-density="compact"]': { '--dt-header-height': '36px' },   // compact only
+} } } } });
+```
+
+Rows carry their state as attributes you can target too: `data-selected`, `data-stripe` (an odd row when
+`striped`), `data-hover` (when `hover`), `data-clickable` (when `onRowClick` or selection on row click is
+set) and `data-group-row`.
 
 ### Built-in columns
 
@@ -138,7 +222,8 @@ To customise grid colours **per scheme**, merge [`createDataTableTheme`](#2-them
 
 Set `direction: 'rtl'` on your theme and the grid mirrors itself — **no extra setup**. Pinned columns flip
 side, the resize handle and sort/⋮-menu move to the logical edge, text aligns to the start, and tree
-indentation and the column separators mirror. The grid sets `dir="rtl"` on its root, so it works even
+indentation and the column separators mirror. The grid sets `dir="rtl"` on its root and on its popups and
+menus (filter, columns, density, export, views, layout, column menu, filter chips), so it works even
 without a `dir` attribute on a parent.
 
 <LiveDemo>{() => <RtlDemo />}</LiveDemo>
@@ -150,3 +235,20 @@ import { ThemeProvider, createTheme } from '@mui/material/styles';
   <DataTable columns={columns} data={data} enableColumnPinning enableColumnResizing />
 </ThemeProvider>
 ```
+
+## 7. Every section, every level
+
+Each part of the grid can be changed per grid (props), per part (slots / `slotProps`) and app-wide (theme
+`styleOverrides` + tokens).
+
+| Section | Props | Slot / `slotProps` key | `styleOverrides` key | Tokens |
+| --- | --- | --- | --- | --- |
+| Root / frame | `sx`, `className`, `density`, `variants` | `root` | `root` | `--dt-border-color`, `--dt-radius`, `--dt-font-size` |
+| Toolbar | `toolbarVariant`, `renderToolbar`, `searchDebounceMs` | `toolbar`, `searchInput`, `columnFilterControl`, `columnVisibilityControl`, `densityControl`, `viewsControl`, `exportButton`, `refreshButton`, `resetButton`, `viewModeToggle`, icon slots (`searchIcon`, `filterIcon`, …) | `toolbar` | — |
+| Bulk bar | `variants.bulkBar`, `renderBulkActions` | `bulkActionsToolbar` | `bulkActionsToolbar` | `--dt-bulkbar-bg`, `--dt-bulkbar-fg` |
+| Header | `variants.header` | `header`, `headerRow`, `headerCell` | `header`, `headerRow`, `headerCell` | `--dt-header-bg`, `--dt-header-color`, `--dt-header-height`, `--dt-header-padding-y`, `--dt-header-border` |
+| Rows / cells | `striped`, `hover`, `variants.selection`, `getRowClassName`, `getCellClassName`, `rowHeight` | `row`, `cell` | `row`, `cell`, `cellContent` | `--dt-row-bg`, `--dt-row-bg-hover`, `--dt-row-bg-selected`, `--dt-row-bg-stripe`, `--dt-row-height`, `--dt-cell-padding-x`, `--dt-cell-padding-y`, `--dt-row-border` |
+| Pinned columns / rows | `pinnedShadow` | — | `root` (`[data-pinned]`), `pinnedTopBand`, `pinnedBottomBand` | `--dt-pinned-bg`, `--dt-pinned-shadow` |
+| Totals row, footer, pagination | `enableAggregation`, `rowsPerPageOptions` | `footer`, `pagination` | `footerRow`, `footer`, `pagination` | header tokens |
+| Overlays | — | `noRowsOverlay`, `loadingOverlay`, `errorOverlay` | same keys | — |
+| Panels | — | `GridColumnsPanel` / `GridFilterPanel` props | `columnsPanel`, `filterPanel` | — |

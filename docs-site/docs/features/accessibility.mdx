@@ -31,5 +31,9 @@ is one. Try it — click a cell below and use the arrow keys:
 <LiveDemo>{() => <ColumnsDemo />}</LiveDemo>
 
 A visually-hidden `aria-live="polite"` region announces **sort, filter, page, and selection** changes to
-screen-reader users. Announcement strings are localizable via `localeText` (`announceSort`,
-`announceFilteredRows`, `announcePage`, `selectedRows`).
+screen-reader users. With [filter chips](/features/filtering#active-filter-chips) on, adding or removing a
+chip is announced too ("2 filters applied"). Announcement strings are localizable via `localeText`
+(`announceSort`, `announceFilteredRows`, `announceFilterChips`, `announcePage`, `selectedRows`).
+
+The **focus ring** (`--dt-focus-ring`) keeps 3:1 contrast with the grid's surfaces for any primary colour,
+in light and dark (WCAG 2.2, 1.4.11). See [Theming: design tokens](/theming#3-design-tokens-css-variables).

@@ -2,11 +2,11 @@ import type { ColumnDef, ColumnPinningState, Row } from './tanstack.types';
 import type { ReactNode, MouseEvent, RefObject, ComponentType } from 'react';
 import type { SortingState, ColumnResizeMode, RowPinningState, PaginationState } from '@tanstack/react-table';
 
-import type { DataTableDensity } from '../theme/tokens';
+import type { DataTableDensity, DataTableVariants } from '../theme/tokens';
 import type { ColumnFilterState } from './filter.types';
 import type { SelectionState, SelectMode } from './selection.types';
 import type { DataTableLoggingOptions } from './logging.types';
-import type { DataTableApi, ResetLayoutAction } from './api.types';
+import type { DataTableApi, DataTableLayout, ResetLayoutAction } from './api.types';
 import type { SavedView } from './views.types';
 import type { DataTableSlots, PartialSlotProps } from './slots.types';
 import type { DataTableLocaleText } from './locale.types';
@@ -41,11 +41,32 @@ import type {
 /** How built-in toolbar controls render: `'icon'` (icon + tooltip) or `'text'` (icon + label). */
 export type ToolbarVariant = 'icon' | 'text';
 
+/** How the toolbar's quick search shows: an always-visible field, or an icon that expands (2.0). */
+export type SearchVariant = 'field' | 'collapsed';
+
+/**
+ * A filter the app applies outside the grid (a date range above the table, a tab, a URL
+ * parameter), shown as an outlined chip in the active-filter strip. The grid never stores or
+ * applies it: it only shows the label and calls the handlers.
+ */
+export interface DataTableExternalFilter {
+    /** Stable id (also the React key). */
+    id: string;
+    /** The full chip text, e.g. "Period: Last 30 days". */
+    label: string;
+    /** Clicking the chip calls this with the chip element, to anchor the app's own editor. Without it the label isn't clickable. */
+    onEdit?: (anchor: HTMLElement) => void;
+    /** The chip's cross (and "Clear all") calls this. Without it the chip has no cross and "Clear all" leaves it. */
+    onRemove?: () => void;
+}
+
 export interface DataTableToolbarControls {
     /** Collapsible global search. */
     search: ReactNode;
     /** Saved-views control (picker + save/update/delete). */
     views: ReactNode;
+    /** The Layout control (save / discard / restore the one layout). */
+    layout: ReactNode;
     /** Column-filter button + popover. */
     filter: ReactNode;
     /** Columns button + panel (show/hide, pin, reorder). */
@@ -320,6 +341,14 @@ export interface DataTableProps<T extends Record<string, any>> {
      * drawn. `'none'` — never. Its colour is the `--dt-pinned-shadow` token.
      */
     pinnedShadow?: 'scroll' | 'always' | 'none';
+    /**
+     * Named looks per section: `header` (`'subtle'` · `'plain'` · `'tinted'`), `selection`
+     * (`'tint'` · `'neutral'`) and `bulkBar` (`'soft'` · `'solid'` · `'neutral'`). They set
+     * `--dt-*` tokens only, so slots work with every variant and a token you set still wins.
+     * Merged key by key over the theme's `defaultProps.variants` (see `createDataTableTheme`).
+     * Defaults: `{ header: 'subtle', selection: 'tint', bulkBar: 'soft' }`.
+     */
+    variants?: DataTableVariants;
 
     // ── Row grouping ──────────────────────────────────────────────────────
     /**
@@ -375,6 +404,36 @@ export interface DataTableProps<T extends Record<string, any>> {
     listView?: boolean;
     /** Called when the built-in toolbar toggle switches modes (for controlled `listView`). */
     onListViewChange?: (listView: boolean) => void;
+    // ── Saving the layout (the toolbar Layout control) ───────────────────────────
+    /**
+     * How the layout (column widths, order, pinning, hidden columns, density, grouping) is
+     * kept. `'auto'` (default): every change is saved (browser storage with `stateKey`, or
+     * `onLayoutSave`). `'manual'`: nothing is kept until the user presses Save in the Layout
+     * control; until then the control shows "Unsaved changes". Sorting, filters, search and
+     * the page persist as before in both modes (`persist.include`).
+     */
+    layoutSave?: 'auto' | 'manual';
+    /**
+     * The saved layout from your backend, as the baseline. `undefined` = not used / not loaded
+     * yet; `null` = loaded, nothing saved. A new value (compared by value) is applied when the
+     * user hasn't changed the layout since the last save, else it only becomes the baseline.
+     */
+    savedLayout?: Partial<DataTableLayout> | null;
+    /**
+     * Save the layout to your backend: called by Save (manual) or after each change, debounced
+     * by `persist.debounceMs` (auto). While the promise is pending the control shows
+     * "Saving…"; a rejection keeps the layout unsaved and shows the failure. One call at a time.
+     */
+    onLayoutSave?: (layout: DataTableLayout) => void | Promise<void>;
+    /** The layout became different from / equal to the saved one. */
+    onLayoutDirtyChange?: (dirty: boolean) => void;
+    /**
+     * Show the toolbar Layout control. Default: shown when the grid can save (`stateKey`,
+     * `onLayoutSave` or `savedLayout`) and the toolbar is shown; `enableSavedViews` shows the
+     * Views control instead. `true` also shows the toolbar for it.
+     */
+    enableLayoutControl?: boolean;
+
     /** Show a grid ⇄ list toggle in the toolbar. */
     enableListView?: boolean;
     /** Renders a row's content in list view. Owns the whole row (avatar, text, actions, …). */
@@ -398,6 +457,19 @@ export interface DataTableProps<T extends Record<string, any>> {
     // ── Filtering ─────────────────────────────────────────────────────────
     enableGlobalFilter?: boolean;
     enableColumnFilter?: boolean;
+    /**
+     * Show a strip of active-filter chips under the toolbar: the APPLIED column-filter rules
+     * (edit in place, remove, "Clear all") and any {@link externalFilters}. Default `false`.
+     * Works without `enableColumnFilter` (then it shows the external filters only). The strip
+     * is hidden while there is nothing to show.
+     */
+    enableFilterChips?: boolean;
+    /**
+     * The app's own filters, shown as outlined chips after the grid's (needs
+     * {@link enableFilterChips}). "Clear all" calls each one's `onRemove`, after clearing the
+     * grid's rules, in the same click.
+     */
+    externalFilters?: DataTableExternalFilter[];
     filterMode?: 'client' | 'server';
     onColumnFilterChange?: (state: ColumnFilterState, isApplied?: boolean) => void;
     onGlobalFilterChange?: (globalFilter: string) => void;
@@ -469,6 +541,19 @@ export interface DataTableProps<T extends Record<string, any>> {
      *  - `'text'` — a labelled button (icon **+** text), clearer for new users.
      */
     toolbarVariant?: ToolbarVariant;
+    /**
+     * Client mode: how long the quick search waits after the last key before it filters the
+     * rows (ms, default `200`). Typing then filters once instead of once per key, which keeps
+     * large local data responsive. `0` filters on every key (the 2.0 behaviour), and so
+     * `onGlobalFilterChange` fires on every key again. Enter and the clear button apply at once.
+     * Server mode ignores this: its fetch already waits 400 ms after the last key.
+     */
+    searchDebounceMs?: number;
+    /**
+     * The quick search: `'field'` (default) shows the input all the time; `'collapsed'` is a
+     * search icon that expands into the field (the 2.0 look).
+     */
+    searchVariant?: SearchVariant;
     enableDensitySelector?: boolean;
     enableExport?: boolean;
     /**

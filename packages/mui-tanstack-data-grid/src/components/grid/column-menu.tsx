@@ -72,7 +72,9 @@ export function ColumnMenu<T extends Record<string, any>>({
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
     const locale = useLocaleText();
     const api = engine.api;
-    const menuHoriz = useTheme().direction === 'rtl' ? 'left' : 'right';
+    // `dir`: the popup is portaled to <body>, outside the grid root's own dir attribute.
+    const direction = useTheme().direction;
+    const menuHoriz = direction === 'rtl' ? 'left' : 'right';
 
     const canSort = column.getCanSort();
     const sorted = column.getIsSorted(); // 'asc' | 'desc' | false
@@ -263,6 +265,7 @@ export function ColumnMenu<T extends Record<string, any>>({
                 </IconButton>
             </Badge>
             <Menu
+                dir={direction}
                 id={menuId}
                 anchorEl={anchor}
                 open={!!anchor}
