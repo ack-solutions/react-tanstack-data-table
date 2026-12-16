@@ -91,6 +91,7 @@ export interface EngineApiContext<T extends Record<string, any>> {
     onColumnOrderChangeRef: Callback<(columnOrder: string[]) => void>;
     onColumnPinningChangeRef: Callback<(pinning: ColumnPinningState) => void>;
     onColumnSizingChangeRef: Callback<(sizing: Record<string, number>) => void>;
+    onColumnVisibilityChangeRef: Callback<(visibility: Record<string, boolean>) => void>;
     onRowPinningChangeRef: Callback<(pinning: RowPinningState) => void>;
     onRowGroupingChangeRef: Callback<(grouping: string[]) => void>;
     onPivotModelChangeRef: Callback<(pivot: PivotModel | null) => void>;

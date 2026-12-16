@@ -16,6 +16,35 @@ format: each release groups changes as **Added** (new features), **Changed** (be
 
 ---
 
+## [2.1.1](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.1.1) — 2026-12-16
+
+### Fixed
+
+- **Layout: a moved column order is saved** ([#20](https://github.com/ack-solutions/react-tanstack-data-table/issues/20)).
+  The "is this the default order?" check compared against the leaves TanStack Table 9 had already put in
+  the current order, so a move was never saved (auto) or marked unsaved (manual), and the next save stored
+  `columnOrder: []`. It now compares against the defined column order.
+- **An app-wide density reaches grids with a saved layout** ([#24](https://github.com/ack-solutions/react-tanstack-data-table/issues/24)).
+  The saved layout (and the `stateKey` storage) keeps `density` only when the user picked one other than
+  the grid's default (`defaultDensity` / `initialState.density`). A density the user chose is still
+  restored.
+- **Resets fire their change callbacks** ([#25](https://github.com/ack-solutions/react-tanstack-data-table/issues/25)).
+  `resetColumnOrder`, `resetColumnSizing`, `resetColumnPinning`, `resetColumnVisibility` and
+  `layout.resetLayout()` call `onColumnOrderChange`, `onColumnSizingChange`, `onColumnPinningChange` and
+  `onColumnVisibilityChange`; applying a saved layout also calls `onColumnVisibilityChange`.
+
+### Added
+
+- `LayoutControl` (and `LayoutControlProps`) are exported, so `slots.layoutControl` can wrap the default
+  control ([#23](https://github.com/ack-solutions/react-tanstack-data-table/issues/23)).
+
+### Docs
+
+- State: recipes for "Restore also resets the sort" (wrap `LayoutControl`) and "Reset shows hidden columns
+  again" (`resetActions`).
+
+---
+
 ## [2.1.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.1.0) — 2026-12-15
 
 **A refreshed default look**, every part of it overridable (props, slots, theme). To keep the 2.0 look,

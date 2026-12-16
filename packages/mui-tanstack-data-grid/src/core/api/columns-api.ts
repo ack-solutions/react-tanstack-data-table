@@ -7,7 +7,7 @@ import type { DataTableApi } from '../../types/api.types';
 import type { EngineApiContext } from './context';
 
 export function installColumnsApi<T extends Record<string, any>>(api: DataTableApi<T>, ctx: EngineApiContext<T>): void {
-    const { dispatch, initialColumnPinning, initialRowPinning, initialStateConfig, onColumnOrderChangeRef, onColumnPinningChangeRef, onColumnSizingChangeRef, onRowPinningChangeRef, rowPinningActiveRef, setColumnsPanelSignal, tableContainerRef, tableRef, uiRef } = ctx;
+    const { dispatch, initialColumnPinning, initialRowPinning, initialStateConfig, onColumnOrderChangeRef, onColumnPinningChangeRef, onColumnSizingChangeRef, onColumnVisibilityChangeRef, onRowPinningChangeRef, rowPinningActiveRef, setColumnsPanelSignal, tableContainerRef, tableRef, uiRef } = ctx;
     api.columnVisibility = {
         showColumn: (id) => dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: { ...uiRef.current.columnVisibility, [id]: true } }),
         hideColumn: (id) => dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: { ...uiRef.current.columnVisibility, [id]: false } }),
@@ -22,7 +22,13 @@ export function installColumnsApi<T extends Record<string, any>>(api: DataTableA
             const all = tableRef.current.getAllLeafColumns().reduce((acc, col) => ({ ...acc, [col.id]: false }), {} as Record<string, boolean>);
             dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: all });
         },
-        resetColumnVisibility: () => dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: initialStateConfig.columnVisibility || {} }),
+        // Resets fire the change callbacks like every other change, so an app mirroring the
+        // state never keeps a stale value (#25).
+        resetColumnVisibility: () => {
+            const next = initialStateConfig.columnVisibility || {};
+            dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: next });
+            onColumnVisibilityChangeRef.current?.(next);
+        },
         // Signal the toolbar to open its "Columns" management panel (no-op if not mounted).
         openPanel: () => setColumnsPanelSignal((n) => n + 1),
     };
@@ -42,7 +48,11 @@ export function installColumnsApi<T extends Record<string, any>>(api: DataTableA
             dispatch({ type: 'SET_COLUMN_ORDER', payload: next });
             onColumnOrderChangeRef.current?.(next);
         },
-        resetColumnOrder: () => dispatch({ type: 'SET_COLUMN_ORDER', payload: initialStateConfig.columnOrder || [] }),
+        resetColumnOrder: () => {
+            const next = initialStateConfig.columnOrder || [];
+            dispatch({ type: 'SET_COLUMN_ORDER', payload: next });
+            onColumnOrderChangeRef.current?.(next);
+        },
     };
 
     // Rank a column id by its position in the current visual column order, so
@@ -86,7 +96,10 @@ export function installColumnsApi<T extends Record<string, any>>(api: DataTableA
             dispatch({ type: 'SET_COLUMN_PINNING', payload: next });
             onColumnPinningChangeRef.current?.(next);
         },
-        resetColumnPinning: () => dispatch({ type: 'SET_COLUMN_PINNING', payload: initialColumnPinning }),
+        resetColumnPinning: () => {
+            dispatch({ type: 'SET_COLUMN_PINNING', payload: initialColumnPinning });
+            onColumnPinningChangeRef.current?.(initialColumnPinning);
+        },
     };
 
     // Row pinning — plain controlled array edits (mirrors columnPinning), so a row
@@ -204,6 +217,10 @@ export function installColumnsApi<T extends Record<string, any>>(api: DataTableA
             }
             if (changed) commitSizing(next);
         },
-        resetColumnSizing: () => dispatch({ type: 'SET_COLUMN_SIZING', payload: initialStateConfig.columnSizing || {} }),
+        resetColumnSizing: () => {
+            const next = initialStateConfig.columnSizing || {};
+            dispatch({ type: 'SET_COLUMN_SIZING', payload: next });
+            onColumnSizingChangeRef.current?.(next);
+        },
     };
 }

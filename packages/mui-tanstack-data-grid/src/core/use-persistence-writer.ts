@@ -22,6 +22,8 @@ export interface PersistenceWriterOptions<T extends Record<string, any>> {
     ui: EngineUIState;
     uiRef: Ref<EngineUIState>;
     controlledDensity: DataTableDensity | undefined;
+    /** The grid's default density: a density equal to it is not stored (#24). */
+    defaultDensity?: DataTableDensity;
     viewsControlled: boolean;
     viewsFile: SavedViewsFile;
     /**
@@ -34,7 +36,7 @@ export interface PersistenceWriterOptions<T extends Record<string, any>> {
 }
 
 export function usePersistenceWriter<T extends Record<string, any>>(options: PersistenceWriterOptions<T>): void {
-    const { stateKey, persistStorage, persist, table, ui, uiRef, controlledDensity, viewsControlled, viewsFile, layoutOverride, onStateWrite } = options;
+    const { stateKey, persistStorage, persist, table, ui, uiRef, controlledDensity, defaultDensity, viewsControlled, viewsFile, layoutOverride, onStateWrite } = options;
     const onStateWriteRef = useRef(onStateWrite);
     onStateWriteRef.current = onStateWrite;
 // Persistence: write the whitelisted state to storage on change (debounced).
@@ -80,6 +82,10 @@ useEffect(() => {
         expanded: live.expanded,
         ...layoutOverride,
     };
+    // Manual layout mode: the saved layout decides the density too (none = the default one).
+    const density = layoutOverride ? layoutOverride.density : snapshot.density;
+    if (density === undefined || density === defaultDensity) delete snapshot.density;
+    else snapshot.density = density;
     if (persistTimerRef.current) clearTimeout(persistTimerRef.current);
     const write = () => {
         if (pendingWritesRef.current.state === write) pendingWritesRef.current.state = undefined;

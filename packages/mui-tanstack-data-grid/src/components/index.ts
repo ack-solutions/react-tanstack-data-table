@@ -7,3 +7,4 @@ export * from './toolbar/column-filter-control';
 export * from './filters';
 export * from './panels';
 export * from './toolbar/filter-chips';
+export * from './toolbar/layout-control';

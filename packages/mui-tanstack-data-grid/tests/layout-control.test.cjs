@@ -269,7 +269,7 @@ test('Restore original after a reload: back to initialState, hidden columns and 
     assert.deepEqual(r.api().state.getTableState().sorting, [{ id: 'b', desc: true }], 'sorting is query state: kept');
     const s = stored('ro');
     assert.ok(s.columnVisibility.c === false && s.columnVisibility.a !== false, 'auto mode stores the restored layout');
-    assert.equal(s.density, 'standard');
+    assert.equal(s.density, undefined, 'the default density is not stored (#24): a reload uses the default');
 });
 
 test('manual: Restore original stays unsaved until Save (one click cannot destroy the saved layout)', async () => {
@@ -391,4 +391,108 @@ test('pivot mode: Save stays reachable by keyboard and says why it is off', asyn
 test('toolbarVariant="text" shows the Layout label', () => {
     const r = mount({ stateKey: 'tv', toolbarVariant: 'text' });
     assert.ok([...r.container.querySelectorAll('button')].some((b) => b.textContent === 'Layout'));
+});
+
+// ── Issues #20–#25 (2.1.1) ───────────────────────────────────────────────────────────
+
+test('#20 a moved column order is saved (auto) and makes the layout dirty (manual)', async () => {
+    const saves = [];
+    const r = mount({ enableColumnReordering: true, persist: { debounceMs: 10 }, onLayoutSave: (l) => { saves.push(l); } });
+    act(() => r.api().columnOrdering.setColumnOrder(['b', 'a', 'c']));
+    await wait(50);
+    assert.deepEqual(saves.at(-1)?.columnOrder, ['b', 'a', 'c'], 'auto mode sends the move');
+    r.update({ columns: [...columns] }); // a new columns array must not make the move look like the default
+    hide(r, 'c');
+    await wait(50);
+    assert.deepEqual(saves.at(-1).columnOrder, ['b', 'a', 'c'], 'a later save keeps the order');
+    cleanup();
+    const m = mount({ enableColumnReordering: true, layoutSave: 'manual', onLayoutSave: () => {} });
+    act(() => m.api().columnOrdering.setColumnOrder(['c', 'b', 'a']));
+    await wait(10);
+    assert.equal(m.api().layout.isDirty(), true);
+    act(() => m.api().columnOrdering.setColumnOrder(['a', 'b', 'c']));
+    await wait(10);
+    assert.equal(m.api().layout.isDirty(), false, 'back to the defined order is clean again');
+});
+
+test('#20 after a reload the stored order is kept by the next save', async () => {
+    localStorage.setItem('dt:o20', JSON.stringify({ columnOrder: ['c', 'b', 'a'] }));
+    const r = mount({ stateKey: 'o20', enableColumnReordering: true, persist: { debounceMs: 10 } });
+    hide(r, 'a');
+    await wait(50);
+    assert.deepEqual(stored('o20').columnOrder, ['c', 'b', 'a']);
+});
+
+test('#24 density equal to the default is not saved, so an app-wide default still applies', async () => {
+    const saves = [];
+    const r = mount({ defaultDensity: 'compact', persist: { debounceMs: 10 }, stateKey: 'd24', onLayoutSave: (l) => { saves.push(l); } });
+    hide(r, 'a');
+    await wait(50);
+    assert.ok(!('density' in saves.at(-1)), 'the untouched density is not part of the layout');
+    assert.ok(!('density' in stored('d24')), 'nor in browser storage');
+    cleanup();
+    // The app later changes its default: a grid whose layout was saved follows it.
+    localStorage.setItem('dt:d24b', JSON.stringify({ columnVisibility: { a: false } }));
+    const g = mount({ defaultDensity: 'comfortable', stateKey: 'd24b' });
+    assert.equal(g.container.querySelector('[data-density]').getAttribute('data-density'), 'comfortable');
+});
+
+test('#24 a density the user chose is saved, restored over defaultDensity, and Discard returns to the default', async () => {
+    const saves = [];
+    const r = mount({ defaultDensity: 'standard', enableDensitySelector: true, layoutSave: 'manual', onLayoutSave: (l) => { saves.push(l); } });
+    const density = () => r.container.querySelector('[data-density]').getAttribute('data-density');
+    fireEvent.click(r.container.querySelector('button[aria-label="Density"]'));
+    await wait(10);
+    fireEvent.click([...document.querySelectorAll('[role="menu"] [role^="menuitem"]')].find((i) => /Compact/.test(i.textContent)));
+    await wait(10);
+    assert.equal(density(), 'compact');
+    assert.equal(r.api().layout.isDirty(), true);
+    act(() => r.api().layout.discard());
+    await wait(10);
+    assert.equal(density(), 'standard', 'discard puts the default density back');
+    cleanup();
+    const s = mount({ defaultDensity: 'standard', layoutSave: 'manual', onLayoutSave: () => {}, savedLayout: { density: 'compact' } });
+    await wait(10);
+    assert.equal(s.container.querySelector('[data-density]').getAttribute('data-density'), 'compact', 'a saved non-default density wins');
+});
+
+test('#25 resets fire the change callbacks', () => {
+    const calls = [];
+    const r = mount({
+        enableColumnReordering: true, enableColumnPinning: true,
+        initialState: { columnOrder: ['a', 'b', 'c'], columnSizing: { a: 120 } },
+        onColumnOrderChange: (v) => calls.push(['order', v]),
+        onColumnSizingChange: (v) => calls.push(['sizing', v]),
+        onColumnPinningChange: (v) => calls.push(['pinning', v]),
+        onColumnVisibilityChange: (v) => calls.push(['visibility', v]),
+    });
+    act(() => r.api().columnOrdering.setColumnOrder(['c', 'b', 'a']));
+    calls.length = 0;
+    act(() => r.api().columnOrdering.resetColumnOrder());
+    act(() => r.api().columnResizing.resetColumnSizing());
+    act(() => r.api().columnPinning.resetColumnPinning());
+    act(() => r.api().columnVisibility.resetColumnVisibility());
+    assert.deepEqual(calls.map((c) => c[0]), ['order', 'sizing', 'pinning', 'visibility']);
+    assert.deepEqual(calls[0][1], ['a', 'b', 'c']);
+    assert.deepEqual(calls[1][1], { a: 120 });
+    calls.length = 0;
+    act(() => r.api().layout.resetLayout());
+    assert.deepEqual(calls.map((c) => c[0]).sort(), ['order', 'pinning', 'sizing', 'visibility'], 'resetLayout too');
+});
+
+test('#23 LayoutControl is exported; #22 a wrapper makes Restore also reset the sort', async () => {
+    const { LayoutControl } = require('../dist/esm/index.js');
+    assert.equal(typeof LayoutControl, 'function');
+    const LayoutWithSort = (props) => React.createElement(LayoutControl, {
+        ...props,
+        engine: { ...props.engine, api: { ...props.engine.api, layout: { ...props.engine.api.layout, restoreOriginal: () => { props.engine.api.layout.restoreOriginal(); props.engine.api.sorting.resetSorting(); } } } },
+    });
+    const r = mount({ stateKey: 'w22', initialState: { sorting: [{ id: 'a', desc: true }] }, slots: { layoutControl: LayoutWithSort } });
+    act(() => r.api().sorting.setSorting([{ id: 'b', desc: false }]));
+    hide(r, 'c');
+    const items = await r.openMenu();
+    fireEvent.click(r.item(items, 'Restore original layout'));
+    await wait(10);
+    assert.deepEqual(visibleHeaders(r.container), ['a', 'b', 'c']);
+    assert.deepEqual(r.api().state.getTableState().sorting, [{ id: 'a', desc: true }], 'the sort is back to initialState');
 });

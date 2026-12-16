@@ -1,6 +1,7 @@
 // Type-checks the PUBLISHED declarations (dist/types) the way an app does — with
 // skipLibCheck OFF, so clashes with TanStack's own types surface. Run: pnpm run typecheck:consumer
 import { useRef } from 'react';
+import { LayoutControl, type LayoutControlProps } from '@ackplus/mui-tanstack-data-grid';
 import { DataTable, GridColumnsPanel, GridFilterPanel, GridFilterChips, useGridApi, buildPivot, type DataTableApi, type ColumnDef, type PivotModel, type DataTableLayout, type DataTableExternalFilter, type DataTableVariants, type LayoutSaveStatus, createDataTableTheme } from '@ackplus/mui-tanstack-data-grid';
 import { createTheme } from '@mui/material/styles';
 type User = { id: number; name: string; age: number | null };
@@ -54,6 +55,13 @@ export function V21({ rows, saved }: { rows: User[]; saved: Partial<DataTableLay
 }
 export const focusTheme = createTheme({ palette: { tanstackDataGrid: { focusRing: '#123456' } } });
 export const restore20 = createDataTableTheme({ variants: { header: 'subtle', selection: 'neutral', bulkBar: 'solid' }, defaultProps: { searchVariant: 'collapsed', enableLayoutControl: false } });
+// Docs recipe (#22): Restore original also resets the sort.
+export function LayoutControlWithSort<T extends Record<string, any>>(props: LayoutControlProps<T>) {
+  const { api } = props.engine;
+  const layout = { ...api.layout, restoreOriginal: () => { api.layout.restoreOriginal(); api.sorting.resetSorting(); } };
+  return <LayoutControl {...props} engine={{ ...props.engine, api: { ...api, layout } }} />;
+}
+export const withRecipe = <DataTable columns={columns} data={[]} slots={{ layoutControl: LayoutControlWithSort }} enableReset resetActions={['columnOrder', 'columnVisibility', 'grouping']} />;
 export const theme = createDataTableTheme;
 // @ts-expect-error unknown prop must still be rejected
 export const bad = <DataTable columns={columns} data={[]} notAProp />;

@@ -1133,6 +1133,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             onColumnOrderChangeRef,
             onColumnPinningChangeRef,
             onColumnSizingChangeRef,
+            onColumnVisibilityChangeRef,
             onExportCompleteRef,
             onExportErrorRef,
             onExportPollRef,
@@ -1174,12 +1175,24 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
     // After the install effect, so `api.layout.restoreLayout` exists when a `savedLayout`
     // present at mount is applied.
     const layoutDensity = controlledDensity !== undefined ? undefined : ui.density;
+    // The DEFINED leaf order. Not `getAllLeafColumns()`: TanStack 9 returns those already sorted
+    // by the current `columnOrder`, so every order would look like the default (#20).
     const defaultLeafOrder = useMemo(
-        () => table.getAllLeafColumns().map((c) => c.id),
+        () => table.getAllFlatColumns().filter((c) => c.columns.length === 0).map((c) => c.id),
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [table, enhancedColumns],
     );
-    const toLayout = useCallback((body: Partial<ViewBody>) => pickLayout(body, defaultLeafOrder), [defaultLeafOrder]);
+    // Density is kept only when it differs from the grid's default (`defaultDensity` /
+    // `initialState.density`), so an app-wide default still reaches a grid whose layout was saved
+    // before the user ever changed its density (#24).
+    const toLayout = useCallback(
+        (body: Partial<ViewBody>) => {
+            const layout = pickLayout(body, defaultLeafOrder);
+            if (layout.density === initialDensity) delete layout.density;
+            return layout;
+        },
+        [defaultLeafOrder, initialDensity],
+    );
     const originalLayout = useMemo(
         () => toLayout({
             columnVisibility: initialStateConfig.columnVisibility,
@@ -1220,7 +1233,8 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         usesStorage: !onLayoutSave && !!stateKey && !!persistStorage,
         debounceMs: persist?.debounceMs ?? 300,
         saveBlocked: pivotActive,
-        apply: (layout) => apiRef.current?.layout?.restoreLayout?.(layout),
+        // A layout without `density` means the default one.
+        apply: (layout) => apiRef.current?.layout?.restoreLayout?.(controlledDensity !== undefined ? layout : { density: initialDensity, ...layout }),
     });
     layoutControllerRef.current = layoutController;
 
@@ -1230,7 +1244,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         () => (layoutSave === 'manual' ? (layoutController.baseline as Partial<TableState>) : undefined),
         [layoutSave, layoutController.baseline],
     );
-    usePersistenceWriter({ stateKey, persistStorage, persist, table, ui, uiRef, controlledDensity, viewsControlled, viewsFile, layoutOverride, onStateWrite: onStorageWrite });
+    usePersistenceWriter({ stateKey, persistStorage, persist, table, ui, uiRef, controlledDensity, defaultDensity: initialDensity, viewsControlled, viewsFile, layoutOverride, onStateWrite: onStorageWrite });
 
     const handleColumnReorder = useCallback(
         (draggedId: string, targetId: string) => {

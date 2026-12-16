@@ -135,8 +135,10 @@ What the grid guarantees:
   user's change stays as "unsaved". `undefined` means "not loaded / not used", `null` means "nothing saved"
   (the baseline is the original layout).
 - **What is sent:** a `DataTableLayout` — `{ columnVisibility (hidden columns only), columnOrder ([] when
-  unchanged), columnSizing, columnPinning, grouping, density }`. `density` is left out when you control it.
-  Missing keys in `savedLayout` mean "as in `initialState`".
+  unchanged), columnSizing, columnPinning, grouping, density }`. `density` is there only when the user picked
+  one other than the grid's default (`defaultDensity` / `initialState.density`), so changing your app-wide
+  default still reaches grids whose layout was saved; it is left out when you control `density`. Missing
+  keys in `savedLayout` mean "as in `initialState`".
 - **Pivot mode:** Save is off while the grid is pivoted.
 - `onLayoutDirtyChange(dirty)` fires when the layout becomes different from / equal to the saved one (for
   a "leave page?" prompt). The same actions are on `apiRef.current.layout`: `save()`, `discard()`,
@@ -145,6 +147,30 @@ What the grid guarantees:
 Customise the button with `slots.layoutControl` / `slots.layoutIcon` and `slotProps.layoutControl`, place it
 with `renderToolbar` (`controls.layout`), and translate it with the `layout…` locale keys (`layoutParts`
 names the changed parts).
+
+### Recipes
+
+**Restore original layout should also reset the sort.** Restore keeps sorting on purpose (sorting is query
+state). Wrap the exported `LayoutControl` and extend its action:
+
+```tsx
+import { LayoutControl, type LayoutControlProps } from '@ackplus/mui-tanstack-data-grid';
+
+function LayoutControlWithSort<T extends Record<string, any>>(props: LayoutControlProps<T>) {
+  const { api } = props.engine;
+  const layout = { ...api.layout, restoreOriginal: () => { api.layout.restoreOriginal(); api.sorting.resetSorting(); } };
+  return <LayoutControl {...props} engine={{ ...props.engine, api: { ...api, layout } }} />;
+}
+
+<DataTable slots={{ layoutControl: LayoutControlWithSort }} /* … */ />
+```
+
+**The toolbar Reset button should show hidden columns again.** The separate Reset button (`enableReset`)
+resets order, pinning and widths by default. Choose what it resets with `resetActions`:
+
+```tsx
+<DataTable enableReset resetActions={['columnOrder', 'columnPinning', 'columnSizing', 'columnVisibility', 'grouping']} />
+```
 
 ## 5. Read & drive imperatively
 

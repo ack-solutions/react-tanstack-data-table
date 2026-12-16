@@ -12,7 +12,7 @@ import type { DataTableApi } from '../../types/api.types';
 import type { EngineApiContext } from './context';
 
 export function installLayoutApi<T extends Record<string, any>>(api: DataTableApi<T>, ctx: EngineApiContext<T>): void {
-    const { activeViewIdRef, controlledDensity, dispatch, layoutControllerRef, enablePagination, initialColumnPinning, initialDensity, initialRowPinning, initialStateConfig, onActiveViewChangeRef, onColumnOrderChangeRef, onColumnPinningChangeRef, onColumnSizingChangeRef, onRowPinningChangeRef, onRowGroupingChangeRef, onSortingChangeRef, onViewsChangeRef, resetAllAndReload, savedViewsRef, setViewsFile, tableRef, uiRef, viewsControlledRef } = ctx;
+    const { activeViewIdRef, controlledDensity, dispatch, layoutControllerRef, enablePagination, initialDensity, initialRowPinning, initialStateConfig, onActiveViewChangeRef, onColumnOrderChangeRef, onColumnPinningChangeRef, onColumnSizingChangeRef, onColumnVisibilityChangeRef, onRowPinningChangeRef, onRowGroupingChangeRef, onSortingChangeRef, onViewsChangeRef, resetAllAndReload, savedViewsRef, setViewsFile, tableRef, uiRef, viewsControlledRef } = ctx;
     // Density is captured only when the engine owns it (omit when controlled — the
     // engine can't restore a controlled density prop, so a view must not claim to).
     // The table state plus the pivot, which lives in the grid's own state (TanStack has no pivot).
@@ -21,7 +21,10 @@ export function installLayoutApi<T extends Record<string, any>>(api: DataTableAp
     api.layout = {
         saveLayout: () => buildViewSnapshot(currentLayoutState(), snapshotDensity()),
         restoreLayout: (layout) => {
-            if (layout.columnVisibility) dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: layout.columnVisibility });
+            if (layout.columnVisibility) {
+                dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: layout.columnVisibility });
+                onColumnVisibilityChangeRef.current?.(layout.columnVisibility);
+            }
             if (layout.columnOrder) {
                 dispatch({ type: 'SET_COLUMN_ORDER', payload: layout.columnOrder });
                 onColumnOrderChangeRef.current?.(layout.columnOrder);
@@ -72,10 +75,11 @@ export function installLayoutApi<T extends Record<string, any>>(api: DataTableAp
             if (acts.includes('pagination')) api.pagination.resetPagination?.();
         },
         resetLayout: () => {
-            dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: initialStateConfig.columnVisibility || {} });
-            dispatch({ type: 'SET_COLUMN_ORDER', payload: initialStateConfig.columnOrder || [] });
-            dispatch({ type: 'SET_COLUMN_SIZING', payload: initialStateConfig.columnSizing || {} });
-            dispatch({ type: 'SET_COLUMN_PINNING', payload: initialColumnPinning });
+            // The column parts through their own resets, so their change callbacks fire too.
+            api.columnVisibility.resetColumnVisibility();
+            api.columnOrdering.resetColumnOrder();
+            api.columnResizing.resetColumnSizing();
+            api.columnPinning.resetColumnPinning();
             dispatch({ type: 'SET_ROW_PINNING', payload: initialRowPinning });
             dispatch({ type: 'SET_GROUPING', payload: initialStateConfig.grouping ?? [] });
             dispatch({ type: 'SET_PIVOT', payload: initialStateConfig.pivot ?? null });
