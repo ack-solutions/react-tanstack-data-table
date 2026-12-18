@@ -82,3 +82,4 @@ rows, so groups and subtotals would only cover that page. Group on your backend 
 | column `aggregation` | `'sum' \| 'avg' \| 'min' \| 'max' \| 'count' \| (rows) => any` | The group subtotal (and footer total). |
 | column `aggregatedCell` | `(ctx) => ReactNode` | Render a group row's subtotal yourself. |
 | column `enableGrouping` | `boolean` | `false` hides "Group by" for that column. |
+| column `groupEmptyLast` | `boolean` | Grouped by this column, the group with no value (undefined, null or empty text) stays after the others of its level, whatever the sort. Name it in the column's `cell` (`value ?? 'No category'`). |

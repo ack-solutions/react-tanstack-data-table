@@ -41,6 +41,15 @@ import type {
 /** How built-in toolbar controls render: `'icon'` (icon + tooltip) or `'text'` (icon + label). */
 export type ToolbarVariant = 'icon' | 'text';
 
+/** The built-in toolbar controls that can go under the toolbar's More menu (`toolbarOverflow`). */
+export type ToolbarOverflowControl = 'columns' | 'density' | 'export' | 'refresh' | 'reset' | 'viewToggle';
+
+/** Puts the built-in controls not in `keep` under one More (⋮) menu, for a narrow toolbar. */
+export interface ToolbarOverflow {
+    /** Controls that stay in the toolbar. Search, filters, views and layout always stay. Default `[]`. */
+    keep?: ToolbarOverflowControl[];
+}
+
 /** How the toolbar's quick search shows: an always-visible field, or an icon that expands (2.0). */
 export type SearchVariant = 'field' | 'collapsed';
 
@@ -81,6 +90,8 @@ export interface DataTableToolbarControls {
     reset: ReactNode;
     /** Grid ⇄ list view toggle. */
     viewToggle: ReactNode;
+    /** The More (⋮) menu holding the controls `toolbarOverflow` moved there (null when off). */
+    more: ReactNode;
     /** Your `extraFilter` node. */
     extraFilter: ReactNode;
 }
@@ -357,6 +368,13 @@ export interface DataTableProps<T extends Record<string, any>> {
      */
     enableColumnMenu?: boolean;
     /**
+     * Lay the header "⋮" over the end of its heading instead of beside it. Hidden until the
+     * heading is hovered or focused (and while its menu is open or its column is filtered), it
+     * then takes no room, so a column can be as narrow as its title and sort arrow. The ⋮ sits
+     * on the header's background, over the end of a long title. Default `false`.
+     */
+    columnMenuOverlay?: boolean;
+    /**
      * Edge shadow on the last left-pinned / first right-pinned column. `'scroll'`
      * (default) — only while content is scrolled under that side. `'always'` — always
      * drawn. `'none'` — never. Its colour is the `--dt-pinned-shadow` token.
@@ -562,6 +580,12 @@ export interface DataTableProps<T extends Record<string, any>> {
      *  - `'text'` — a labelled button (icon **+** text), clearer for new users.
      */
     toolbarVariant?: ToolbarVariant;
+    /**
+     * Puts the built-in controls (Columns, Density, Export, Refresh, Reset, the list toggle) under
+     * one More (⋮) menu, except those in `keep`; each item opens what its button opens. For a
+     * narrow grid: the app turns it on by the grid's width. A control a slot replaces stays.
+     */
+    toolbarOverflow?: ToolbarOverflow;
     /**
      * Client mode: how long the quick search waits after the last key before it filters the
      * rows (ms, default `200`). Typing then filters once instead of once per key, which keeps

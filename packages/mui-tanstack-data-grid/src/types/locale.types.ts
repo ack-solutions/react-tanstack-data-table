@@ -14,6 +14,7 @@ export interface DataTableLocaleText {
     toolbarExport: string;
     toolbarRefresh: string;
     toolbarReset: string;
+    toolbarMore: string;
     toolbarViews: string;
     toolbarListView: string;
     toolbarGridView: string;

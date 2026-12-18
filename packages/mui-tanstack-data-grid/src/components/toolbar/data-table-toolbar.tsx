@@ -8,6 +8,7 @@ import CheckOutlined from '@mui/icons-material/CheckOutlined';
 import DensityLargeOutlined from '@mui/icons-material/DensityLargeOutlined';
 import DensityMediumOutlined from '@mui/icons-material/DensityMediumOutlined';
 import DensitySmallOutlined from '@mui/icons-material/DensitySmallOutlined';
+import MoreVertOutlined from '@mui/icons-material/MoreVertOutlined';
 import {
     Box,
     Collapse,
@@ -27,7 +28,7 @@ import type { SxProps, Theme } from '@mui/material/styles';
 
 import type { DataTableDensity } from '../../theme/tokens';
 import type { DataTableSlots, DataTableSlotProps } from '../../types/slots.types';
-import type { DataTableToolbarControls, SearchVariant, ToolbarVariant } from '../../types/data-table.types';
+import type { DataTableToolbarControls, SearchVariant, ToolbarOverflow, ToolbarOverflowControl, ToolbarVariant } from '../../types/data-table.types';
 import type { ResetLayoutAction } from '../../types/api.types';
 import { ToolbarButton } from './toolbar-button';
 import type { UseDataTableResult } from '../../core/use-data-table';
@@ -70,6 +71,7 @@ export interface DataTableToolbarProps<T extends Record<string, any>> {
     listView?: boolean;
     onToggleListView?: (next: boolean) => void;
     toolbarVariant?: ToolbarVariant;
+    toolbarOverflow?: ToolbarOverflow;
     /** Client-mode wait before the quick search filters the rows (see `DataTableProps.searchDebounceMs`). */
     searchDebounceMs?: number;
     searchVariant?: SearchVariant;
@@ -195,6 +197,7 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
         listView,
         onToggleListView,
         toolbarVariant = 'icon',
+        toolbarOverflow,
         searchDebounceMs,
         searchVariant,
         extraFilter,
@@ -225,6 +228,19 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
     const [colAnchor, setColAnchor] = useState<HTMLElement | null>(null);
     const [densityAnchor, setDensityAnchor] = useState<HTMLElement | null>(null);
     const [exportAnchor, setExportAnchor] = useState<HTMLElement | null>(null);
+    const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
+    const moreBtnRef = useRef<HTMLElement | null>(null);
+    // A control is under the More menu when the option is on, it is not kept, and no slot
+    // replaces it (a custom control has its own button).
+    const SLOT_OF: Record<ToolbarOverflowControl, keyof DataTableSlots> = {
+        columns: 'columnVisibilityControl',
+        density: 'densityControl',
+        export: 'exportButton',
+        refresh: 'refreshButton',
+        reset: 'resetButton',
+        viewToggle: 'viewModeToggle',
+    };
+    const inMore = (control: ToolbarOverflowControl) => !!toolbarOverflow && !(toolbarOverflow.keep ?? []).includes(control) && !slots?.[SLOT_OF[control]];
     // Anchor for opening the Columns panel on request from the header ⋮ "Manage columns" item.
     // The lastSignal ref (seeded to the mount-time value) makes this fire only on a NEW bump,
     // so the monotonic counter doesn't spuriously re-open the panel on remount.
@@ -233,7 +249,7 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
     useEffect(() => {
         if (engine.signals.columnsPanelSignal !== lastColsSignal.current) {
             lastColsSignal.current = engine.signals.columnsPanelSignal;
-            if (engine.signals.columnsPanelSignal > 0) setColAnchor(colBtnRef.current);
+            if (engine.signals.columnsPanelSignal > 0) setColAnchor(colBtnRef.current ?? moreBtnRef.current);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [engine.signals.columnsPanelSignal]);
@@ -300,9 +316,11 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
             <slots.columnVisibilityControl engine={engine} enableColumnVisibility={enableColumnVisibility} enableColumnPinning={enableColumnPinning} enableColumnReordering={enableColumnReordering} icon={ColumnsIcon} {...slotProps?.columnVisibilityControl} />
         ) : (
         <>
-            <Box component="span" ref={colBtnRef} sx={{ display: 'inline-flex' }}>
-                <ToolbarButton variant={toolbarVariant} icon={ColumnsIcon} label={locale.toolbarColumns} onClick={(e: any) => setColAnchor(e.currentTarget)} {...slotProps?.columnVisibilityControl} />
-            </Box>
+            {inMore('columns') ? null : (
+                <Box component="span" ref={colBtnRef} sx={{ display: 'inline-flex' }}>
+                    <ToolbarButton variant={toolbarVariant} icon={ColumnsIcon} label={locale.toolbarColumns} onClick={(e: any) => setColAnchor(e.currentTarget)} {...slotProps?.columnVisibilityControl} />
+                </Box>
+            )}
             <ColumnsPanel
                 engine={engine}
                 anchorEl={colAnchor}
@@ -321,7 +339,7 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
             <slots.densityControl density={derived.density} onDensityChange={actions.setDensity} icon={DensityIcon} {...slotProps?.densityControl} />
         ) : (
         <>
-            <ToolbarButton variant={toolbarVariant} icon={DensityIcon} label={locale.toolbarDensity} onClick={(e: any) => setDensityAnchor(e.currentTarget)} {...slotProps?.densityControl} />
+            {inMore('density') ? null : <ToolbarButton variant={toolbarVariant} icon={DensityIcon} label={locale.toolbarDensity} onClick={(e: any) => setDensityAnchor(e.currentTarget)} {...slotProps?.densityControl} />}
             <Menu dir={direction} anchorEl={densityAnchor} open={!!densityAnchor} onClose={() => setDensityAnchor(null)} slotProps={menuSlotProps}>
                 {(['compact', 'standard', 'comfortable'] as DataTableDensity[]).map((d) => {
                     const Icon = DENSITY_ICON[d];
@@ -351,7 +369,7 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
             <slots.exportButton onExportCSV={() => api.export.exportCSV()} onExportExcel={() => api.export.exportExcel()} icon={ExportIcon} {...slotProps?.exportButton} />
         ) : (
         <>
-            <ToolbarButton variant={toolbarVariant} icon={ExportIcon} label={locale.toolbarExport} onClick={(e: any) => setExportAnchor(e.currentTarget)} {...slotProps?.exportButton} />
+            {inMore('export') ? null : <ToolbarButton variant={toolbarVariant} icon={ExportIcon} label={locale.toolbarExport} onClick={(e: any) => setExportAnchor(e.currentTarget)} {...slotProps?.exportButton} />}
             <Menu dir={direction} anchorEl={exportAnchor} open={!!exportAnchor} onClose={() => setExportAnchor(null)} slotProps={menuSlotProps}>
                 <ListSubheader sx={{ lineHeight: '32px', bgcolor: 'transparent' }}>{locale.exportAs}</ListSubheader>
                 <MenuItem onClick={() => { void api.export.exportCSV(); setExportAnchor(null); }}>
@@ -367,7 +385,7 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
         )
     ) : null;
 
-    const refreshEl = enableRefresh ? (
+    const refreshEl = enableRefresh && !inMore('refresh') ? (
         slots?.refreshButton ? (
             <slots.refreshButton onRefresh={() => api.data.refresh()} icon={RefreshIcon} label={locale.toolbarRefresh} {...slotProps?.refreshButton} />
         ) : (
@@ -375,7 +393,7 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
         )
     ) : null;
 
-    const resetEl = enableReset ? (
+    const resetEl = enableReset && !inMore('reset') ? (
         slots?.resetButton ? (
             <slots.resetButton onReset={() => api.layout.reset(resetActions)} resetActions={resetActions} icon={ResetIcon} label={locale.toolbarReset} {...slotProps?.resetButton} />
         ) : (
@@ -386,7 +404,7 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
     // Grid ⇄ list toggle: shows the icon for the mode you'd switch TO.
     const GridViewIcon = slots?.gridViewIcon ?? GridViewFeatherIcon;
     const ListViewIcon = slots?.listViewIcon ?? ListViewFeatherIcon;
-    const viewToggleEl = enableListView ? (
+    const viewToggleEl = enableListView && !inMore('viewToggle') ? (
         slots?.viewModeToggle ? (
             <slots.viewModeToggle listView={listView} onToggle={onToggleListView} {...slotProps?.viewModeToggle} />
         ) : (
@@ -399,6 +417,49 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
             {...slotProps?.viewModeToggle}
         />
         )
+    ) : null;
+
+    // The controls under More, in the toolbar's order; each opens what its button opens,
+    // anchored to the More button.
+    const openFromMore = (open: (anchor: HTMLElement | null) => void) => {
+        const anchor = moreBtnRef.current;
+        setMoreAnchor(null);
+        open(anchor);
+    };
+    const moreItems: { key: ToolbarOverflowControl; icon: ComponentType<any>; label: string; onClick: () => void }[] = [];
+    if ((enableColumnVisibility || enableColumnPinning || enableColumnReordering) && inMore('columns')) {
+        moreItems.push({ key: 'columns', icon: ColumnsIcon, label: locale.toolbarColumns, onClick: () => openFromMore(setColAnchor) });
+    }
+    if (enableDensitySelector && inMore('density')) {
+        moreItems.push({ key: 'density', icon: DensityIcon, label: locale.toolbarDensity, onClick: () => openFromMore(setDensityAnchor) });
+    }
+    if (enableExport && inMore('export')) {
+        moreItems.push({ key: 'export', icon: ExportIcon, label: locale.toolbarExport, onClick: () => openFromMore(setExportAnchor) });
+    }
+    if (enableRefresh && inMore('refresh')) {
+        moreItems.push({ key: 'refresh', icon: RefreshIcon, label: locale.toolbarRefresh, onClick: () => openFromMore(() => api.data.refresh()) });
+    }
+    if (enableReset && inMore('reset')) {
+        moreItems.push({ key: 'reset', icon: ResetIcon, label: locale.toolbarReset, onClick: () => openFromMore(() => api.layout.reset(resetActions)) });
+    }
+    if (enableListView && inMore('viewToggle')) {
+        moreItems.push({ key: 'viewToggle', icon: listView ? GridViewIcon : ListViewIcon, label: listView ? locale.toolbarGridView : locale.toolbarListView, onClick: () => openFromMore(() => onToggleListView?.(!listView)) });
+    }
+    const MoreIcon = slots?.toolbarMoreIcon ?? MoreVertOutlined;
+    const moreEl = moreItems.length ? (
+        <>
+            <Box component="span" ref={moreBtnRef} sx={{ display: 'inline-flex' }}>
+                <ToolbarButton variant="icon" icon={MoreIcon} label={locale.toolbarMore} aria-haspopup="menu" onClick={(e: any) => setMoreAnchor(e.currentTarget)} />
+            </Box>
+            <Menu dir={direction} anchorEl={moreAnchor} open={!!moreAnchor} onClose={() => setMoreAnchor(null)} slotProps={menuSlotProps}>
+                {moreItems.map(({ key, icon: ItemIcon, label, onClick }) => (
+                    <MenuItem key={key} data-more-item={key} onClick={onClick}>
+                        <ListItemIcon><ItemIcon fontSize="small" /></ListItemIcon>
+                        <ListItemText primary={label} />
+                    </MenuItem>
+                ))}
+            </Menu>
+        </>
     ) : null;
 
     // `slotProps.toolbar` styles the built-in toolbar container (slots.toolbar,
@@ -421,6 +482,7 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
             refresh: refreshEl,
             reset: resetEl,
             viewToggle: viewToggleEl,
+            more: moreEl,
             extraFilter: extraFilterEl,
         };
         return (
@@ -442,11 +504,12 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
             {columnsEl}
             {densityEl}
             {exportEl}
-            {hasActionGroup && (enableRefresh || enableReset) ? (
+            {hasActionGroup && (refreshEl || resetEl) ? (
                 <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 1 }} />
             ) : null}
             {refreshEl}
             {resetEl}
+            {moreEl}
             {viewToggleEl || extraFilterEl ? (
                 <>
                     <Box sx={{ flex: 1 }} />

@@ -49,6 +49,8 @@ export interface ColumnMenuProps<T extends Record<string, any>> {
      * Gates the "Manage columns" item so it's never a dead action.
      */
     enableColumnsPanel?: boolean;
+    /** Laid over the end of the heading, taking no room (`columnMenuOverlay`). */
+    overlay?: boolean;
     /**
      * Whether the built-in **Filter** panel exists to open (grid-view computes this from
      * `enableColumnFilter` AND no custom `slots.columnFilterControl`). Gates the "Filter" item.
@@ -68,6 +70,7 @@ export function ColumnMenu<T extends Record<string, any>>({
     enableColumnFilter,
     enableRowGrouping,
     icon,
+    overlay = false,
 }: ColumnMenuProps<T>): ReactElement | null {
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
     const locale = useLocaleText();
@@ -240,6 +243,22 @@ export function ColumnMenu<T extends Record<string, any>>({
                 opacity: anchor || hasColumnFilter ? 1 : 0,
                 transition: 'opacity 120ms',
                 '[role="columnheader"]:hover &, [role="columnheader"]:focus-within &': { opacity: 1 },
+                // Over the end of the heading, on its background, so a hidden ⋮ takes no room.
+                ...(overlay ? {
+                    position: 'absolute',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    insetInlineEnd: 6,
+                    zIndex: 1,
+                    borderRadius: '50%',
+                    backgroundColor: 'var(--dt-header-bg)',
+                    // Hidden, it is not in the way of a click that sorts the column.
+                    pointerEvents: anchor || hasColumnFilter ? 'auto' : 'none',
+                    '[role="columnheader"]:hover &, [role="columnheader"]:focus-within &': {
+                        opacity: 1,
+                        pointerEvents: 'auto',
+                    },
+                } : null),
             }}
             onClick={(e) => e.stopPropagation()}
         >

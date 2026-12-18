@@ -85,6 +85,12 @@ export interface DataTableColumnOptions<TData extends RowData, TValue extends Ce
      * Columns panel shows the column as needing more room.
      */
     minGridWidth?: number;
+    /**
+     * Grouped by this column, the group with no value (undefined, null or empty text) stays after
+     * the other groups of its level, whatever the sort. Its row still says what the column's
+     * `cell` draws for it, so `cell` can name it ("No category").
+     */
+    groupEmptyLast?: boolean;
     /** Mark the column as filterable in the column-filter UI. */
     filterable?: boolean;
     /** Hide the per-column header ⋮ menu for just this column (needs `enableColumnMenu`). */

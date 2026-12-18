@@ -35,7 +35,7 @@ import {
 } from '@tanstack/react-table';
 import type { Cell, CellData, Column, Header, Row, RowData, Table } from '@tanstack/react-table';
 
-import { ColumnFilterFeature, createCombinedFilteredRowModel, gridCompatFeature, SelectionFeature } from '../features';
+import { ColumnFilterFeature, createCombinedFilteredRowModel, createGroupEmptyLastSortedRowModel, gridCompatFeature, SelectionFeature } from '../features';
 
 export const gridFeatures = tableFeatures({
     columnFacetingFeature,
@@ -56,7 +56,7 @@ export const gridFeatures = tableFeatures({
     gridColumnFilterFeature: ColumnFilterFeature,
     gridCompatFeature,
     filteredRowModel: createCombinedFilteredRowModel(),
-    sortedRowModel: createSortedRowModel(),
+    sortedRowModel: createGroupEmptyLastSortedRowModel() as ReturnType<typeof createSortedRowModel>,
     groupedRowModel: createGroupedRowModel(),
     expandedRowModel: createExpandedRowModel(),
     paginatedRowModel: createPaginatedRowModel(),

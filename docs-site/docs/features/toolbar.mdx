@@ -45,6 +45,21 @@ views, list-view toggle). The filter's active-count badge and the saved-views "u
 both variants. All controls share one internal `ToolbarButton` (a standard MUI `IconButton` / `Button`), so
 `slots.<control>` / `slotProps.<control>` overrides behave identically in either variant.
 
+## A narrow toolbar (`toolbarOverflow`)
+
+On a narrow grid, put the built-in controls under one More (⋮) menu and keep only those you name.
+Search, filters, saved views and the layout control always stay.
+
+```tsx
+<DataTable toolbarOverflow={narrow ? { keep: ['export'] } : undefined} … />
+```
+
+Each item opens what its button opens (the Columns panel, the Density or Export menu), anchored to the
+More button; Refresh, Reset and the list toggle act at once. A control replaced by a slot keeps its own
+button. The app decides when to turn it on, for example by the grid's width. The menu's label is
+`localeText.toolbarMore` and its icon `slots.toolbarMoreIcon`; a custom `renderToolbar` gets it as
+`controls.more`.
+
 ## Layout
 
 All built-in controls are **left-aligned** in a stable order — search, saved views, filter, columns,

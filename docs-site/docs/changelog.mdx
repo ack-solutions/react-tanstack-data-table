@@ -16,6 +16,21 @@ format: each release groups changes as **Added** (new features), **Changed** (be
 
 ---
 
+## [2.3.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.3.0) — unreleased
+
+### Added
+
+- **A narrow toolbar** (`toolbarOverflow`, #30). The built-in controls not in `keep` (Columns, Density,
+  Export, Refresh, Reset, the list toggle) go under one More (⋮) menu; each item opens what its button
+  opens. New types `ToolbarOverflow` and `ToolbarOverflowControl`, locale key `toolbarMore`, slot
+  `toolbarMoreIcon`, and `controls.more` for `renderToolbar`.
+- **A column menu that takes no room** (`columnMenuOverlay`). The header ⋮ is laid over the end of its
+  heading while hidden, so a narrow grid's columns can be as narrow as their titles.
+- **The group with no value stays last** (column option `groupEmptyLast`, #29), whatever the sort, also when
+  the groups are sorted by a subtotal.
+
+---
+
 ## [2.2.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.2.0) — unreleased
 
 ### Added

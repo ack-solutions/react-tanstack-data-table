@@ -225,4 +225,11 @@ It is never saved as hidden: visibility callbacks, persistence, saved views and 
 the Columns panel marks it "Needs a wider grid" (`localeText.columnNeedsRoom`).
 `apiRef.current.columnVisibility.isHiddenForRoom(id)` tells whether it is stepped aside now.
 
+### A column menu that takes no room (`columnMenuOverlay`)
+
+The ⋮ beside each heading takes about 30px of every column even while it is hidden. With
+`columnMenuOverlay` it is laid over the end of the heading instead, on the header's background, and shows
+on hover or focus (and while its menu is open or its column is filtered). A column can then be as narrow
+as its title and sort arrow.
+
 Reset in the Columns panel puts back the visibility, the order, the pins and the widths.

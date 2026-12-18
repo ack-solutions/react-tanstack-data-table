@@ -80,6 +80,7 @@ export interface DataTableSlots {
     exportIcon?: ComponentType<any>; // export button + menu
     refreshIcon?: ComponentType<any>; // refresh button
     resetIcon?: ComponentType<any>; // reset button
+    toolbarMoreIcon?: ComponentType<any>; // the toolbar's More menu (toolbarOverflow)
     expandIcon?: ComponentType<any>; // collapsed row (expand)
     collapseIcon?: ComponentType<any>; // expanded row (collapse)
     moreActionsIcon?: ComponentType<any>; // row-actions overflow menu (defaults to ⋮)

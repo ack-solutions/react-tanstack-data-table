@@ -81,6 +81,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         enableColumnFilter,
         enableColumnVisibility,
         enableColumnMenu = true,
+        columnMenuOverlay = false,
         enableColumnPinning,
         enableExport,
         enableDensitySelector,
@@ -105,6 +106,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         renderListItem,
         rowHeight,
         toolbarVariant,
+        toolbarOverflow,
         searchDebounceMs,
         searchVariant,
         enableFilterChips = false,
@@ -631,6 +633,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                                     enableColumnsPanel={(enableColumnVisibility || enableColumnPinning || enableColumnReordering) && !slots?.columnVisibilityControl}
                                     enableRowGrouping={derived.rowGroupingActive}
                                     icon={slots?.columnMenuIcon}
+                                    overlay={columnMenuOverlay}
                                 />
                             ) : null}
                             {canResize ? (
@@ -1072,6 +1075,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                     listView={listViewActive}
                     onToggleListView={setListViewMode}
                     toolbarVariant={toolbarVariant}
+                    toolbarOverflow={toolbarOverflow}
                     searchDebounceMs={searchDebounceMs}
                     searchVariant={searchVariant}
                     extraFilter={extraFilter}
