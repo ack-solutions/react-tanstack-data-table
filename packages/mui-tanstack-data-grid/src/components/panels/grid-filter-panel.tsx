@@ -19,20 +19,31 @@ export interface GridFilterPanelProps<T extends Record<string, any> = Record<str
     heading?: string;
     /** Called after Apply / Clear all (e.g. to close the drawer the panel sits in). */
     onDone?: () => void;
+    /**
+     * Only the rules, for a host with its own title and buttons: no heading, no Apply / Clear all, and no
+     * frame or padding. The host applies them, e.g. with `api.filtering.setColumnFilters(state, true)`.
+     */
+    embedded?: boolean;
     addFilterIcon?: ComponentType<any>;
     removeFilterIcon?: ComponentType<any>;
     className?: string;
     sx?: SxProps<Theme>;
 }
 
+const EMBEDDED_ROOT = { p: 0, border: 'none', borderRadius: 0, backgroundColor: 'transparent' } as const;
+
 export function GridFilterPanel<T extends Record<string, any> = Record<string, any>>(props: GridFilterPanelProps<T>): ReactElement | null {
-    const { apiRef, heading, onDone, addFilterIcon, removeFilterIcon, className, sx } = props;
+    const { apiRef, heading, onDone, embedded = false, addFilterIcon, removeFilterIcon, className, sx } = props;
     const api = useGridApi(apiRef);
     if (!api) return null;
     const table: any = api.table.getTable();
     if (!table.options.enableAdvanceColumnFilter) return null;
     return (
-        <GridFilterPanelRoot className={className} sx={sx}>
+        <GridFilterPanelRoot
+            className={className}
+            sx={[embedded ? EMBEDDED_ROOT : null, ...(Array.isArray(sx) ? sx : [sx])]}
+            data-embedded={embedded ? '' : undefined}
+        >
             <FilterPanelContent
                 table={table}
                 locale={api.state.getLocaleText()}
@@ -40,6 +51,7 @@ export function GridFilterPanel<T extends Record<string, any> = Record<string, a
                 addFilterIcon={addFilterIcon}
                 clearIcon={removeFilterIcon}
                 onDone={onDone}
+                embedded={embedded}
             />
         </GridFilterPanelRoot>
     );

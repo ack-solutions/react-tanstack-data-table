@@ -307,6 +307,11 @@ export interface DataTableProps<T extends Record<string, any>> {
     // ── Bulk actions ──────────────────────────────────────────────────────
     enableBulkActions?: boolean;
     renderBulkActions?: (selectionState: SelectionState) => ReactNode;
+    /**
+     * Drawn in the bulk bar right after Clear selection, on the left, while the actions keep to the
+     * right: for what the selection adds up to, e.g. "Amount ₹4,12,600".
+     */
+    renderBulkSummary?: (selectionState: SelectionState) => ReactNode;
     /** @deprecated Renamed to `renderBulkActions`. */
     bulkActions?: (selectionState: SelectionState) => ReactNode;
 

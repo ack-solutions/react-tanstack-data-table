@@ -39,6 +39,8 @@ semantics so *select all* works across server pages without loading every row. W
 | `selectOnRowClick` | `boolean` | `false` | Toggle a row's selection by clicking anywhere in it. |
 | `enableBulkActions` | `boolean` | `false` | Show the bulk-actions bar. |
 | `renderBulkActions` | `(selection) => ReactNode` | — | Custom action buttons. |
+| `renderBulkSummary` | `(selection) => ReactNode` | — | Drawn right after Clear selection, on the left: what the selection adds up to. |
+| `enableSelectAllMatching` | `boolean` | `false` | Page mode: offer "Select all N" once the page is ticked. |
 | `onSelectionChange` | `(selection) => void` | — | Selection changed. |
 
 ### Select all: `'page'` vs `'all'`

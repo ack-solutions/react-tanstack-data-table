@@ -93,6 +93,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         footerFilter,
         enableColumnReordering,
         renderBulkActions,
+        renderBulkSummary,
         renderDetailPanel,
         expandPlacement = 'column',
         pinnedShadow = 'scroll',
@@ -1097,6 +1098,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                         onClear={() => engine.api.selection.deselectAll()}
                         onCopy={enableClipboardCopy ? () => { void engine.api.clipboard.copySelectedRows(); } : undefined}
                         renderBulkActions={renderBulkActions}
+                        renderBulkSummary={renderBulkSummary}
                         {...(enableSelectAllMatching ? {
                             totalCount: table.getRowCount(),
                             // Offered once the whole page is ticked and the filters leave more.

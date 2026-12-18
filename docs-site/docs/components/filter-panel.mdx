@@ -47,6 +47,7 @@ function UsersPage() {
 | `apiRef` | `RefObject<DataTableApi \| null>` | The `apiRef` you pass to `<DataTable>`. Required. |
 | `heading` | `string` | The title. Default: `localeText.filterTitle`. |
 | `onDone` | `() => void` | Called after Apply and Clear all. |
+| `embedded` | `boolean` | Only the rules: no heading, no Apply / Clear all, no frame. For a drawer with its own title and buttons, which applies the rules itself (`api.filtering.setColumnFilters(state, true)`). Default `false`. |
 | `addFilterIcon`, `removeFilterIcon` | `ComponentType` | Replace the icons. |
 | `className`, `sx` | | Style the root. |
 

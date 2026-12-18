@@ -26,6 +26,8 @@ export interface BulkActionsToolbarProps {
     onClear: () => void;
     onCopy?: () => void;
     renderBulkActions?: (selectionState: SelectionState) => ReactNode;
+    /** Drawn after Clear selection, on the left (`renderBulkSummary`), e.g. the selected rows' amounts. */
+    renderBulkSummary?: (selectionState: SelectionState) => ReactNode;
     /** Every row the filters leave (`enableSelectAllMatching`): shown as "All 129 selected" when they are all selected. */
     totalCount?: number;
     /** Offered as "Select all 129" when the page is ticked and there are more (`enableSelectAllMatching`). */
@@ -44,6 +46,7 @@ export function BulkActionsToolbar({
     onClear,
     onCopy,
     renderBulkActions,
+    renderBulkSummary,
     totalCount,
     onSelectAllMatching,
     engine: _engine,
@@ -71,6 +74,7 @@ export function BulkActionsToolbar({
                     {locale.copy}
                 </Button>
             ) : null}
+            {renderBulkSummary?.(selectionState)}
             <Box sx={{ flex: 1 }} />
             {renderBulkActions?.(selectionState)}
         </GridBulkActionsToolbar>

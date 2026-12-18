@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const { React, DataTable, render, fireEvent, act, cleanup } = h;
-const { GridColumnsPanel } = require('../dist/esm/index.js');
+const { GridColumnsPanel, GridFilterPanel } = require('../dist/esm/index.js');
 test.afterEach(() => cleanup());
 
 const data = [
@@ -115,4 +115,35 @@ test('without enableSelectAllMatching the bar offers nothing more', () => {
     const r = mount({ data: rows, enableRowSelection: true, enableBulkActions: true, enablePagination: true, initialState: { pagination: { pageIndex: 0, pageSize: 10 } } });
     act(() => r.api().selection.selectAll());
     assert.equal(r.container.querySelector('[data-select-all-matching]'), null);
+});
+
+// ── A filter panel inside a host's own drawer, and the bulk bar's summary ──────────────
+
+test('GridFilterPanel embedded shows only the rules: no heading, no Apply or Clear all', () => {
+    const apiRef = React.createRef();
+    const r = render(React.createElement(React.Fragment, null,
+        React.createElement(DataTable, { apiRef, columns, data, enableColumnFilter: true }),
+        React.createElement('aside', { 'data-testid': 'side' }, React.createElement(GridFilterPanel, { apiRef, embedded: true }))));
+    const L = apiRef.current.state.getLocaleText();
+    const side = r.getByTestId('side');
+    assert.ok(side.querySelector('[data-embedded]'), 'the panel is marked embedded');
+    assert.ok(!side.textContent.includes(L.filterTitle), 'no heading');
+    assert.ok(!side.textContent.includes(L.filterApply), 'no Apply');
+    assert.ok(side.textContent.includes(L.filterAddFilter), 'the rules are there');
+});
+
+test('the bulk bar draws renderBulkSummary after Clear selection and before the actions', () => {
+    const r = mount({
+        enableRowSelection: true,
+        enableBulkActions: true,
+        renderBulkSummary: () => React.createElement('span', { 'data-sum': '' }, 'Amount 30'),
+        renderBulkActions: () => React.createElement('button', { 'data-act': '' }, 'Delete'),
+    });
+    act(() => r.api().selection.selectAll());
+    const bar = r.container.querySelector('[data-sum]').parentElement;
+    const kids = [...bar.children];
+    const clear = kids.findIndex((k) => k.textContent === r.api().state.getLocaleText().clearSelection);
+    const sum = kids.findIndex((k) => k.hasAttribute('data-sum'));
+    const act_ = kids.findIndex((k) => k.hasAttribute('data-act'));
+    assert.ok(clear < sum && sum < act_, `order clear ${clear}, summary ${sum}, actions ${act_}`);
 });

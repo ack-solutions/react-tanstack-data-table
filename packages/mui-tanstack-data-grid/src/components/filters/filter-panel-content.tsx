@@ -84,10 +84,12 @@ export interface FilterPanelContentProps {
     clearIcon?: ComponentType<any>;
     /** Called after Apply / Clear all (the toolbar closes its popover). */
     onDone?: () => void;
+    /** Only the rules: no heading and no Apply / Clear all (`GridFilterPanel embedded`). */
+    embedded?: boolean;
     sx?: SxProps<Theme>;
 }
 
-export function FilterPanelContent({ table, locale, heading, addFilterIcon, clearIcon, onDone, sx }: FilterPanelContentProps): ReactElement {
+export function FilterPanelContent({ table, locale, heading, addFilterIcon, clearIcon, onDone, embedded = false, sx }: FilterPanelContentProps): ReactElement {
     const AddFilterIcon = addFilterIcon ?? AddOutlined;
     const ClearIcon = clearIcon ?? CloseOutlined;
     const rules = useFilterRules(table, locale);
@@ -104,8 +106,12 @@ export function FilterPanelContent({ table, locale, heading, addFilterIcon, clea
 
     return (
         <Box sx={sx}>
-            <Typography variant="subtitle2" sx={{ mb: 1 }}>{heading ?? locale.filterTitle}</Typography>
-            <Divider sx={{ mb: 2 }} />
+            {embedded ? null : (
+                <>
+                    <Typography variant="subtitle2" sx={{ mb: 1 }}>{heading ?? locale.filterTitle}</Typography>
+                    <Divider sx={{ mb: 2 }} />
+                </>
+            )}
 
             {filters.length > 1 ? (
                 <Box sx={{ mb: 2 }}>
@@ -163,12 +169,14 @@ export function FilterPanelContent({ table, locale, heading, addFilterIcon, clea
                 {locale.filterAddFilter}
             </Button>
 
+            {embedded ? null : (
             <Stack direction="row" spacing={1} justifyContent="flex-end">
                 {hasApplied ? (
                     <Button variant="outlined" size="small" color="error" onClick={clearAll}>{locale.filterClearAll}</Button>
                 ) : null}
                 <Button variant="contained" size="small" onClick={apply} disabled={!canApply}>{locale.filterApply}</Button>
             </Stack>
+            )}
         </Box>
     );
 }
