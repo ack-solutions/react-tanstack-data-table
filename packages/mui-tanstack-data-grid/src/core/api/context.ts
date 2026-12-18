@@ -49,6 +49,8 @@ export interface EngineApiContext<T extends Record<string, any>> {
     uiRef: Ref<EngineUIState>;
     dispatch: (action: EngineAction) => void;
     tableContainerRef: Ref<HTMLDivElement | null>;
+    /** The columns stepped aside for lack of room (`minGridWidth`), never saved. */
+    roomHiddenRef: Ref<string[]>;
     dataRef: Ref<T[]>;
     serverDataRef: Ref<T[] | null>;
     setServerData: Dispatch<SetStateAction<T[] | null>>;

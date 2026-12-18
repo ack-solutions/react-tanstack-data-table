@@ -210,3 +210,19 @@ import DeleteOutline from '@mui/icons-material/DeleteOutline';
 Each action: `{ label, icon?, onClick(row), disabled?, hidden?, color? }`. Tune the column via
 `slotProps.actionsColumn`, force the layout with `rowActionsDisplay` (`'icons' | 'menu' | 'auto'`), and
 swap the overflow glyph with `slots.moreActionsIcon`.
+
+## Columns that step aside for room
+
+Give a column `minGridWidth` (px) and it steps aside while the grid's own box is narrower, then comes back
+when there is room. It is measured on the grid, so a side panel or a split view counts, not only the
+window.
+
+```tsx
+{ accessorKey: 'dueDate', header: 'Due date', minGridWidth: 1100 }
+```
+
+It is never saved as hidden: visibility callbacks, persistence, saved views and Reset do not see it, and
+the Columns panel marks it "Needs a wider grid" (`localeText.columnNeedsRoom`).
+`apiRef.current.columnVisibility.isHiddenForRoom(id)` tells whether it is stepped aside now.
+
+Reset in the Columns panel puts back the visibility, the order, the pins and the widths.

@@ -78,6 +78,13 @@ export interface DataTableColumnOptions<TData extends RowData, TValue extends Ce
      * or a function receiving the filtered row data. Client-mode only.
      */
     aggregation?: 'sum' | 'avg' | 'min' | 'max' | 'count' | ((rows: TData[]) => any);
+    /**
+     * The narrowest the grid's own box may be for this column to show (px). Below it the
+     * column steps aside to make room, and comes back when the grid is wide enough again.
+     * It is measured on the grid, not the window, and is never saved as hidden: the
+     * Columns panel shows the column as needing more room.
+     */
+    minGridWidth?: number;
     /** Mark the column as filterable in the column-filter UI. */
     filterable?: boolean;
     /** Hide the per-column header ⋮ menu for just this column (needs `enableColumnMenu`). */

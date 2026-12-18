@@ -58,6 +58,7 @@ export const DEFAULT_LOCALE_TEXT: DataTableLocaleText = {
     columnsReset: 'Reset',
     columnsDone: 'Done',
     showColumn: 'Show',
+    columnNeedsRoom: 'Needs a wider grid',
     hideColumn: 'Hide',
     pinLeft: 'Pin left',
     pinRight: 'Pin right',

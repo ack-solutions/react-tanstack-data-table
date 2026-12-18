@@ -393,6 +393,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
     const panelNonceRef = useRef(0);
 
     const tableContainerRef = useRef<HTMLDivElement>(null);
+    const roomHiddenRef = useRef<string[]>([]);
     const apiRef = useRef<DataTableApi<T> | null>(null);
     const layoutControllerRef = useRef<LayoutSaveController | null>(null);
     const lastSentRef = useRef<string>('');
@@ -598,6 +599,39 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         return [...leading, ...ui.grouping, ...rest];
     }, [rowGroupingActive, ui.grouping, ui.columnOrder, enableColumnReordering, enhancedColumns]);
 
+    // A column with `minGridWidth` steps aside while the grid's own box is narrower, and comes
+    // back when it is wide enough. Only the table sees it hidden: the saved visibility (and so
+    // persistence, views and Reset) never holds it.
+    const roomColumns = useMemo(() => {
+        const found: { id: string; min: number }[] = [];
+        const walk = (cols: any[]) => cols.forEach((col) => {
+            if (Array.isArray(col?.columns)) walk(col.columns);
+            const id = col?.id ?? (typeof col?.accessorKey === 'string' ? col.accessorKey : undefined);
+            if (id && typeof col?.minGridWidth === 'number') found.push({ id, min: col.minGridWidth });
+        });
+        walk(enhancedColumns as any[]);
+        return found;
+    }, [enhancedColumns]);
+    const [gridWidth, setGridWidth] = useState<number | null>(null);
+    useEffect(() => {
+        const el = tableContainerRef.current;
+        if (!roomColumns.length || !el || typeof ResizeObserver === 'undefined') return undefined;
+        const measure = () => setGridWidth(el.clientWidth);
+        const ro = new ResizeObserver(measure);
+        ro.observe(el);
+        measure();
+        return () => ro.disconnect();
+    }, [roomColumns.length]);
+    const roomHidden = useMemo(
+        () => (gridWidth == null ? [] : roomColumns.filter((c) => gridWidth < c.min).map((c) => c.id)),
+        [gridWidth, roomColumns],
+    );
+    roomHiddenRef.current = roomHidden;
+    const shownColumnVisibility = useMemo(
+        () => (roomHidden.length ? { ...ui.columnVisibility, ...Object.fromEntries(roomHidden.map((id) => [id, false])) } : ui.columnVisibility),
+        [roomHidden, ui.columnVisibility],
+    );
+
     // TanStack v9 pins columns to logical `start` / `end`; the grid's state and API keep 1.x's
     // `left` / `right` and map here (memoised: a fresh object would recompute every header).
     const tanstackColumnPinning = useMemo(
@@ -632,7 +666,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             ...(groupingColumnOrder ? { columnOrder: groupingColumnOrder } : enableColumnReordering ? { columnOrder: ui.columnOrder } : {}),
             ...(enableColumnPinning ? { columnPinning: tanstackColumnPinning } : {}),
             ...(rowPinningActive ? { rowPinning: sanitizedRowPinning } : {}),
-            ...(enableColumnVisibility ? { columnVisibility: ui.columnVisibility } : {}),
+            ...(enableColumnVisibility ? { columnVisibility: shownColumnVisibility } : {}),
             ...(enableColumnResizing ? { columnSizing: ui.columnSizing } : {}),
             ...(enableColumnFilter ? { columnFilter: ui.columnFilter } : {}),
             ...(enableRowSelection ? { selectionState: ui.selectionState } : {}),
@@ -1157,6 +1191,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             setServerTotal,
             setViewsFile,
             tableContainerRef,
+            roomHiddenRef,
             tableRef,
             triggerRefresh,
             uiRef,

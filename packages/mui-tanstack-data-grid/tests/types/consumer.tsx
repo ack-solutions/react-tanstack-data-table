@@ -63,5 +63,8 @@ export function LayoutControlWithSort<T extends Record<string, any>>(props: Layo
 }
 export const withRecipe = <DataTable columns={columns} data={[]} slots={{ layoutControl: LayoutControlWithSort }} enableReset resetActions={['columnOrder', 'columnVisibility', 'grouping']} />;
 export const theme = createDataTableTheme;
+// 2.2: totals from the server and columns that step aside for room.
+export const withServerTotals = <DataTable columns={[{ accessorKey: 'name', header: 'Name', minGridWidth: 900 }]} data={[]} dataMode="server" rowCount={0}
+  serverTotals={{ label: 'Total of 0', values: { name: undefined }, loading: true }} />;
 // @ts-expect-error unknown prop must still be rejected
 export const bad = <DataTable columns={columns} data={[]} notAProp />;

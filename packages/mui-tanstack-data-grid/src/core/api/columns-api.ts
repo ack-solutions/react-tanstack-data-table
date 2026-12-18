@@ -7,14 +7,17 @@ import type { DataTableApi } from '../../types/api.types';
 import type { EngineApiContext } from './context';
 
 export function installColumnsApi<T extends Record<string, any>>(api: DataTableApi<T>, ctx: EngineApiContext<T>): void {
-    const { dispatch, initialColumnPinning, initialRowPinning, initialStateConfig, onColumnOrderChangeRef, onColumnPinningChangeRef, onColumnSizingChangeRef, onColumnVisibilityChangeRef, onRowPinningChangeRef, rowPinningActiveRef, setColumnsPanelSignal, tableContainerRef, tableRef, uiRef } = ctx;
+    const { dispatch, initialColumnPinning, initialRowPinning, initialStateConfig, onColumnOrderChangeRef, onColumnPinningChangeRef, onColumnSizingChangeRef, onColumnVisibilityChangeRef, onRowPinningChangeRef, roomHiddenRef, rowPinningActiveRef, setColumnsPanelSignal, tableContainerRef, tableRef, uiRef } = ctx;
     api.columnVisibility = {
         showColumn: (id) => dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: { ...uiRef.current.columnVisibility, [id]: true } }),
         hideColumn: (id) => dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: { ...uiRef.current.columnVisibility, [id]: false } }),
         toggleColumn: (id) => {
             // Read actual visibility (absent in the map = visible) so the first
-            // toggle on a default-visible column correctly hides it.
-            const isVisible = tableRef.current.getColumn(id)?.getIsVisible() ?? true;
+            // toggle on a default-visible column correctly hides it. A column stepped
+            // aside for room is the person's own choice underneath, so that is toggled.
+            const isVisible = roomHiddenRef.current.includes(id)
+                ? uiRef.current.columnVisibility[id] !== false
+                : tableRef.current.getColumn(id)?.getIsVisible() ?? true;
             dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: { ...uiRef.current.columnVisibility, [id]: !isVisible } });
         },
         showAllColumns: () => dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: {} }),
@@ -29,6 +32,7 @@ export function installColumnsApi<T extends Record<string, any>>(api: DataTableA
             dispatch({ type: 'SET_COLUMN_VISIBILITY', payload: next });
             onColumnVisibilityChangeRef.current?.(next);
         },
+        isHiddenForRoom: (id) => roomHiddenRef.current.includes(id),
         // Signal the toolbar to open its "Columns" management panel (no-op if not mounted).
         openPanel: () => setColumnsPanelSignal((n) => n + 1),
     };

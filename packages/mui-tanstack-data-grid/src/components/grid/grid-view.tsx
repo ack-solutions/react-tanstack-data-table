@@ -57,6 +57,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         rowsPerPageOptions = [5, 10, 25, 50, 100],
         enableClipboardCopy = false,
         enableAggregation = false,
+        serverTotals,
         stickyHeader,
         stickyFooter,
         enableStickyHeaderOrFooter,
@@ -321,7 +322,12 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [aggregationEnabled, preModel, aggKey],
     );
-    const showAggregation = aggregationEnabled && table.getVisibleLeafColumns().some((c) => columnTotals[c.id] != null);
+    // Totals the server worked out take the row's place in any mode; the label sits under the first data column.
+    const visibleLeaf = table.getVisibleLeafColumns();
+    const labelColumnId = serverTotals ? visibleLeaf.find((c) => !c.id.startsWith('_'))?.id : undefined;
+    const showAggregation = serverTotals
+        ? !!labelColumnId
+        : aggregationEnabled && visibleLeaf.some((c) => columnTotals[c.id] != null);
 
     // ── Inline editing ────────────────────────────────────────────────────
     const [editing, setEditing] = useState<{ rowId: string; columnId: string } | null>(null);
@@ -981,8 +987,16 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         <GridFooterRow role="row" data-summary-row="">
             {table.getVisibleLeafColumns().map((column) => {
                 const align = getAlign(column);
-                const total = columnTotals[column.id];
-                const text = total ? formatAggregation(total.kind, total.value) : '';
+                const total = serverTotals ? undefined : columnTotals[column.id];
+                const isLabel = column.id === labelColumnId;
+                const hasFigure = !!serverTotals && Object.prototype.hasOwnProperty.call(serverTotals.values, column.id);
+                let text: ReactNode = total ? formatAggregation(total.kind, total.value) : '';
+                if (serverTotals) {
+                    if (isLabel) text = serverTotals.error ?? serverTotals.label ?? '';
+                    else if (!hasFigure || serverTotals.error) text = '';
+                    else if (serverTotals.loading || serverTotals.values[column.id] == null) text = <Skeleton width={64} sx={{ display: 'inline-block' }} />;
+                    else text = serverTotals.values[column.id];
+                }
                 return (
                     <GridCell
                         key={column.id}
@@ -994,9 +1008,18 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                             width: columnSizeCssVar(column.id),
                             justifyContent: align === 'right' ? 'flex-end' : align === 'center' ? 'center' : 'flex-start',
                             ...getPinnedStyle(column),
+                            ...(isLabel && serverTotals ? { overflow: 'visible' } : null),
                         }}
                     >
-                        <Box component="span" sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{text}</Box>
+                        <Box
+                            component="span"
+                            data-summary-label={isLabel && serverTotals ? '' : undefined}
+                            data-summary-error={isLabel && serverTotals?.error ? '' : undefined}
+                            // The label may be longer than its column: it runs on over the empty cells beside it.
+                            sx={isLabel && serverTotals ? { whiteSpace: 'nowrap', overflow: 'visible', position: 'relative', zIndex: 1, color: serverTotals.error ? 'error.main' : undefined } : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                        >
+                            {text}
+                        </Box>
                     </GridCell>
                 );
             })}
@@ -1127,7 +1150,10 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                             {renderPinnedBand(bottomRows, topCount + rows.length)}
                         </GridPinnedBottomBand>
                     ) : null}
-                    {!listViewActive && showAggregation ? <div role="rowgroup">{renderAggregation()}</div> : null}
+                    {!listViewActive && showAggregation ? (
+                        // Sticky on the rowgroup: a sticky row inside a wrapper of its own height has nowhere to stick.
+                        <div role="rowgroup" style={{ position: 'sticky', bottom: 0, zIndex: 'var(--dt-z-header)' as unknown as number }}>{renderAggregation()}</div>
+                    ) : null}
                 </GridTrackSlot>
             </ScrollerSlot>
 

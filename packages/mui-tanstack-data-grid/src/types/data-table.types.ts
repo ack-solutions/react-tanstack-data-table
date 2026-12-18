@@ -141,6 +141,15 @@ export interface DataTableProps<T extends Record<string, any>> {
     footerFilter?: ReactNode | null;
     /** Show a sticky footer **summary row** with per-column `aggregation` totals (client mode). */
     enableAggregation?: boolean;
+    /**
+     * Totals worked out by the server, for server mode, where the grid only holds one page
+     * and must not add it up. Shown in the sticky summary row: `label` ("Total of 29
+     * invoices") under the first data column, and each column's figure under it. The keys
+     * of `values` say which columns have a total: while `loading` their cells are grey,
+     * and with `error` the label says it and the figures are left out. Takes the place of
+     * `enableAggregation`'s totals.
+     */
+    serverTotals?: DataTableServerTotals | null;
     /** Override built-in UI strings (operators, toolbar, pagination, …). Falls back to `enUS`. */
     localeText?: Partial<DataTableLocaleText>;
     /**
@@ -591,4 +600,16 @@ export interface DataTableProps<T extends Record<string, any>> {
 
     // ── Debug ─────────────────────────────────────────────────────────────
     logging?: boolean | DataTableLoggingOptions;
+}
+
+/** The figures of the summary row when the server adds them up (`serverTotals`). */
+export interface DataTableServerTotals {
+    /** Each column's figure by column id; a key with no value is a total still to come. */
+    values: Record<string, ReactNode | undefined>;
+    /** What the figures are, under the first data column, such as "Total of 29 invoices". */
+    label?: ReactNode;
+    /** The figures are being read: their cells are grey, the label stays. */
+    loading?: boolean;
+    /** The figures could not be read: this is shown in place of the label, and no figure. */
+    error?: ReactNode;
 }

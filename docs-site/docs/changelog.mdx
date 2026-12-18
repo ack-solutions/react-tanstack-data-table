@@ -16,6 +16,34 @@ format: each release groups changes as **Added** (new features), **Changed** (be
 
 ---
 
+## [2.2.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.2.0) — unreleased
+
+### Added
+
+- **Totals from the server** (`serverTotals`). In server mode the grid holds one page, so it never adds
+  it up; pass `{ label, values, loading?, error? }` and the sticky summary row shows `label` ("Total of 29
+  invoices") under the first data column and each column's figure under it. While `loading` only the
+  figures are grey; with `error` the label says so and no figure is shown. New type `DataTableServerTotals`.
+- **A column steps aside when the grid is too narrow** (column option `minGridWidth`). Measured on the
+  grid's own box, not the window; the column comes back when the grid is wide enough. It is never saved
+  as hidden (visibility callbacks, persistence, views and Reset do not see it), and the Columns panel
+  marks it "Needs a wider grid" (new locale key `columnNeedsRoom`). New API
+  `columnVisibility.isHiddenForRoom(id)`.
+
+### Changed
+
+- **Reset in the Columns panel also puts the widths back** (`resetColumnSizing`), with the visibility,
+  order and pins.
+
+### Fixed
+
+- **The summary row sticks to the bottom of the grid.** The sticky style sat on the row inside a wrapper
+  of its own height, so it scrolled away with the rows; the wrapper is sticky now.
+
+Nothing changes for an app that uses none of the new options.
+
+---
+
 ## [2.1.1](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.1.1) — 2026-12-16
 
 ### Fixed

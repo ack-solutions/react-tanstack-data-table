@@ -62,6 +62,8 @@ export interface DataTableLocaleText {
     columnsReset: string;
     columnsDone: string;
     showColumn: string;
+    /** Columns panel: a column stepped aside because the grid is narrower than its `minGridWidth`. */
+    columnNeedsRoom: string;
     hideColumn: string;
     pinLeft: string;
     pinRight: string;

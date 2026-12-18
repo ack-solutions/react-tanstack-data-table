@@ -110,6 +110,8 @@ export interface DataTableApi<T extends Record<string, any> = any> {
         hideAllColumns: () => void;
         /** Back to `initialState.columnVisibility`. */
         resetColumnVisibility: () => void;
+        /** Whether the column is stepped aside because the grid is narrower than its `minGridWidth`. */
+        isHiddenForRoom: (columnId: string) => boolean;
         /** Open the toolbar "Columns" management panel (registered by the toolbar; no-op if it isn't mounted). */
         openPanel: () => void;
     };

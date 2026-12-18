@@ -35,6 +35,27 @@ The totals are also available imperatively: `apiRef.current.aggregation.getTotal
 `{ [columnId]: value }`.
 
 :::note[Scope]
-Client mode only — totals run over the loaded rows. Server-side totals and grouped subtotals are out of
-scope (a flat, client-side summary row).
+`aggregation` is client mode only: totals run over the loaded rows. In server mode use `serverTotals`
+below.
 :::
+
+## Totals from the server
+
+In server mode the grid holds one page, so a sum of it would be wrong. Ask the server for the totals and
+pass them as `serverTotals`; the same sticky row shows them:
+
+```tsx
+<DataTable
+  dataMode="server"
+  rowCount={total}
+  serverTotals={{
+    label: `Total of ${total} invoices`,
+    values: { total: format(sums?.total), balanceDue: format(sums?.balanceDue) },
+    loading: sumsLoading,
+    error: sumsFailed ? "Couldn't load the totals" : undefined,
+  }}
+/>
+```
+
+The keys of `values` say which columns have a total. While `loading` their cells are grey and the label
+stays; with `error` the label shows the error and no figure is shown.

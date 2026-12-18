@@ -94,6 +94,8 @@ export function ColumnsPanelContent(props: ColumnsPanelContentProps): ReactEleme
         if (enableColumnVisibility) api.columnVisibility.resetColumnVisibility();
         if (enableColumnReordering) api.columnOrdering.resetColumnOrder();
         if (enableColumnPinning) api.columnPinning.resetColumnPinning();
+        // Widths are part of the layout too: back to the column definitions' own sizes.
+        api.columnResizing.resetColumnSizing();
     };
 
     return (
@@ -108,6 +110,8 @@ export function ColumnsPanelContent(props: ColumnsPanelContentProps): ReactEleme
                     const visible = col.getIsVisible();
                     const pinned = (({ start: 'left', end: 'right' } as any)[col.getIsPinned() as any] ?? false);
                     const canHide = !!enableColumnVisibility && col.getCanHide();
+                    // Stepped aside because the grid is too narrow for it (`minGridWidth`): it comes back by itself.
+                    const forRoom = api.columnVisibility.isHiddenForRoom(col.id);
                     const canPin = !!enableColumnPinning && col.getCanPin();
                     return (
                         <Box
@@ -135,8 +139,8 @@ export function ColumnsPanelContent(props: ColumnsPanelContentProps): ReactEleme
                             ) : null}
 
                             {canHide ? (
-                                <Tooltip title={visible ? locale.hideColumn : locale.showColumn}>
-                                    <IconButton size="small" onClick={() => api.columnVisibility.toggleColumn(col.id)} sx={{ color: visible ? 'text.secondary' : 'text.disabled' }}>
+                                <Tooltip title={forRoom ? locale.columnNeedsRoom : visible ? locale.hideColumn : locale.showColumn}>
+                                    <IconButton size="small" data-needs-room={forRoom ? '' : undefined} onClick={() => { if (!forRoom) api.columnVisibility.toggleColumn(col.id); }} sx={{ color: visible ? 'text.secondary' : 'text.disabled', cursor: forRoom ? 'default' : undefined }}>
                                         {visible ? <EyeFeatherIcon fontSize="small" /> : <EyeOffFeatherIcon fontSize="small" />}
                                     </IconButton>
                                 </Tooltip>
@@ -150,6 +154,11 @@ export function ColumnsPanelContent(props: ColumnsPanelContentProps): ReactEleme
                             >
                                 {columnLabel(col)}
                             </Typography>
+                            {forRoom ? (
+                                <Typography variant="caption" sx={{ color: 'text.secondary', whiteSpace: 'nowrap' }}>
+                                    {locale.columnNeedsRoom}
+                                </Typography>
+                            ) : null}
 
                             {canPin ? (
                                 <>
