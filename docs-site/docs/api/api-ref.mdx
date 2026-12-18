@@ -9,7 +9,7 @@ sidebar_label: apiRef (imperative)
 # `apiRef` — imperative control
 
 Pass a ref to get an imperative handle for everything the grid can do — custom toolbars, external buttons,
-programmatic control. 126 methods in 20 namespaces.
+programmatic control. 128 methods in 20 namespaces.
 
 ```tsx
 import { useRef } from 'react';
@@ -50,6 +50,7 @@ function MyGrid() {
 | `showAllColumns` | `() => void` | Show every column. |
 | `hideAllColumns` | `() => void` | Hide every column that can be hidden. |
 | `resetColumnVisibility` | `() => void` | Back to `initialState.columnVisibility`. |
+| `isHiddenForRoom` | `(columnId: string) => boolean` | Whether the column is stepped aside because the grid is narrower than its `minGridWidth`. |
 | `openPanel` | `() => void` | Open the toolbar "Columns" management panel (registered by the toolbar; no-op if it isn't mounted). |
 
 ### `columnOrdering`
@@ -179,6 +180,7 @@ Row grouping (`enableRowGrouping`, client data).
 | `deselectRow` | `(rowId: string) => void` | Deselect a row. |
 | `toggleRowSelection` | `(rowId: string) => void` | Select the row if not selected, deselect it if selected. |
 | `selectAll` | `() => void` | `selectMode="page"`: add the current page's rows. `"all"`: select every row. |
+| `selectAllMatching` | `() => void` | Select every row the filters leave, on every page, also in page mode: the selection becomes `{ ids: [], type: 'exclude' }`, and rows unticked after it are the ones left out. In server mode the app acts on them by its filters (the grid has only one page of them). |
 | `deselectAll` | `() => void` | Clear the whole selection (every page). |
 | `toggleSelectAll` | `() => void` | What the header checkbox does: select / deselect the page (or everything in `"all"` mode). |
 | `getSelectionState` | `() => SelectionState` | The selection as `{ ids, type: 'include' \| 'exclude' }` (`exclude` after select-all in `"all"` mode). |

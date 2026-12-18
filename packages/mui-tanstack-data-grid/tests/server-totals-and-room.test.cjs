@@ -95,14 +95,14 @@ test('without minGridWidth every column shows as before', () => {
 
 test('page mode: with the page ticked and more rows, the bar offers "Select all", then counts all but those taken out', () => {
     const rows = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, name: `N${i}`, city: 'X', total: i }));
-    const r = mount({ data: rows, enableRowSelection: true, enablePagination: true, initialState: { pagination: { pageIndex: 0, pageSize: 10 } }, enableSelectAllMatching: true });
+    const r = mount({ data: rows, enableRowSelection: true, enableBulkActions: true, enablePagination: true, initialState: { pagination: { pageIndex: 0, pageSize: 10 } }, enableSelectAllMatching: true });
     const L = r.api().state.getLocaleText();
     act(() => r.api().selection.selectAll());
     const offer = r.container.querySelector('[data-select-all-matching]');
     assert.ok(offer, 'the whole page is ticked, so the bar offers the rest');
     assert.equal(offer.textContent, L.selectAllMatching(30));
     fireEvent.click(offer);
-    assert.deepEqual(r.api().selection.getSelectionState(), { ids: [], type: 'exclude', selectMode: 'page' });
+    assert.deepEqual(r.api().selection.getSelectionState(), { ids: [], type: 'exclude' });
     assert.equal(r.api().selection.getSelectedCount(), 30);
     assert.ok(r.container.textContent.includes(L.selectedOfAll(30, 30)), 'the bar says all 30');
     act(() => r.api().selection.deselectRow('1'));
@@ -112,7 +112,7 @@ test('page mode: with the page ticked and more rows, the bar offers "Select all"
 
 test('without enableSelectAllMatching the bar offers nothing more', () => {
     const rows = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, name: `N${i}`, city: 'X', total: i }));
-    const r = mount({ data: rows, enableRowSelection: true, enablePagination: true, initialState: { pagination: { pageIndex: 0, pageSize: 10 } } });
+    const r = mount({ data: rows, enableRowSelection: true, enableBulkActions: true, enablePagination: true, initialState: { pagination: { pageIndex: 0, pageSize: 10 } } });
     act(() => r.api().selection.selectAll());
     assert.equal(r.container.querySelector('[data-select-all-matching]'), null);
 });
