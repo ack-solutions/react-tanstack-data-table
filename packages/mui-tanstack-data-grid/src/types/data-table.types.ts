@@ -150,6 +150,13 @@ export interface DataTableProps<T extends Record<string, any>> {
      * `enableAggregation`'s totals.
      */
     serverTotals?: DataTableServerTotals | null;
+    /**
+     * Page mode: when every row of the page is ticked and there are more, the bulk bar offers
+     * "Select all 129" (`localeText.selectAllMatching`), which selects every row the filters leave
+     * (`selection.selectAllMatching()`). The bar then says "All 129 selected", or "128 of 129
+     * selected" with some taken out again (`localeText.selectedOfAll`).
+     */
+    enableSelectAllMatching?: boolean;
     /** Override built-in UI strings (operators, toolbar, pagination, …). Falls back to `enUS`. */
     localeText?: Partial<DataTableLocaleText>;
     /**

@@ -58,6 +58,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         enableClipboardCopy = false,
         enableAggregation = false,
         serverTotals,
+        enableSelectAllMatching = false,
         stickyHeader,
         stickyFooter,
         enableStickyHeaderOrFooter,
@@ -1096,6 +1097,13 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                         onClear={() => engine.api.selection.deselectAll()}
                         onCopy={enableClipboardCopy ? () => { void engine.api.clipboard.copySelectedRows(); } : undefined}
                         renderBulkActions={renderBulkActions}
+                        {...(enableSelectAllMatching ? {
+                            totalCount: table.getRowCount(),
+                            // Offered once the whole page is ticked and the filters leave more.
+                            onSelectAllMatching: state.selectionState.type === 'include' && table.getIsAllRowsSelected() && derived.selectedRowCount < table.getRowCount()
+                                ? () => engine.api.selection.selectAllMatching()
+                                : undefined,
+                        } : null)}
                         className={bulkActionsToolbarSlotProps.className}
                         style={bulkActionsToolbarSlotProps.style}
                         sx={bulkActionsToolbarSlotProps.sx}

@@ -40,6 +40,7 @@ export function installSelectionApi<T extends Record<string, any>>(api: DataTabl
         deselectRow: (rowId) => tableRef.current.deselectRow?.(rowId),
         toggleRowSelection: (rowId) => tableRef.current.toggleRowSelected?.(rowId),
         selectAll: () => tableRef.current.selectAll?.(),
+        selectAllMatching: () => tableRef.current.selectAllMatching?.(),
         deselectAll: () => tableRef.current.deselectAll?.(),
         toggleSelectAll: () => tableRef.current.toggleAllRowsSelected?.(),
         getSelectionState: () => tableRef.current.getSelectionState?.() || ({ ids: [], type: 'include' } as const),

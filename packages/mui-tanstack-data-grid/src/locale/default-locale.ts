@@ -110,6 +110,8 @@ export const DEFAULT_LOCALE_TEXT: DataTableLocaleText = {
 
     // Selection / bulk
     selectedRows: (count) => `${count} selected`,
+    selectedOfAll: (count, total) => (count === total ? `All ${total.toLocaleString()} selected` : `${count.toLocaleString()} of ${total.toLocaleString()} selected`),
+    selectAllMatching: (total) => `Select all ${total.toLocaleString()}`,
     clearSelection: 'Clear',
     copy: 'Copy',
     selectRow: 'Select row',

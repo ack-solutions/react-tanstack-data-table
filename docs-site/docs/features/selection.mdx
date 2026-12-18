@@ -101,3 +101,21 @@ server data; copy all by routing through a server export instead.
 `onSelectionChange` and `apiRef.current.selection.getSelectionState()` return
 `{ ids, type: 'include' \| 'exclude' }`. In `exclude` mode (after *select all* in `selectMode="all"`),
 `ids` are the **deselected** rows — so the payload stays tiny even for millions of rows.
+
+## Select all matching rows, from page mode
+
+With `enableSelectAllMatching`, ticking the whole page when the filters leave more rows makes the bulk bar
+offer **Select all 129**. It selects every row the filters leave, on every page, as
+`{ ids: [], type: 'exclude' }`; a row unticked after it is taken out, and the bar says "128 of 129
+selected". In server mode the grid holds one page, so act on such a selection with the list's filters and
+the left-out ids, on the server.
+
+```tsx
+<DataTable dataMode="server" rowCount={total} enableRowSelection enableSelectAllMatching
+  renderBulkActions={(selection) => (
+    <Button onClick={() => remove(selection.type === 'exclude'
+      ? { filter: currentFilters, except: selection.ids }
+      : { ids: selection.ids })}>Delete</Button>
+  )} />
+```
+

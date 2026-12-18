@@ -270,6 +270,12 @@ export interface DataTableApi<T extends Record<string, any> = any> {
         toggleRowSelection: (rowId: string) => void;
         /** `selectMode="page"`: add the current page's rows. `"all"`: select every row. */
         selectAll: () => void;
+        /**
+         * Select every row the filters leave, on every page, also in page mode: the selection becomes
+         * `{ ids: [], type: 'exclude' }`, and rows unticked after it are the ones left out. In server
+         * mode the app acts on them by its filters (the grid has only one page of them).
+         */
+        selectAllMatching: () => void;
         /** Clear the whole selection (every page). */
         deselectAll: () => void;
         /** What the header checkbox does: select / deselect the page (or everything in `"all"` mode). */

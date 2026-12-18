@@ -51,6 +51,8 @@ export interface SelectionInstance<TFeatures extends TableFeatures, TData extend
     selectRow: (rowId: string) => void;
     deselectRow: (rowId: string) => void;
     selectAll: () => void;
+    /** Every row the grid's filters leave, on every page, as `{ ids: [], type: 'exclude' }`, in either mode. */
+    selectAllMatching: () => void;
     deselectAll: () => void;
     getIsAllRowsSelected: () => boolean;
     getIsSomeRowsSelected: () => boolean;
@@ -252,10 +254,15 @@ export const SelectionFeature: TableFeature = {
         table.getSelectionState = (): SelectionState =>
             table.atoms.selectionState?.get() || { ids: [], type: 'include', selectMode: 'page' };
 
+        // Every record but some: set by select-all in "all" mode, or by selectAllMatching() in page mode.
+        table.selectAllMatching = () => {
+            if (!table.options.enableAdvanceSelection) return;
+            table.setSelectionState((old: SelectionState) => ({ ...old, ids: [], type: 'exclude' }));
+        };
+
         table.getSelectedCount = () => {
             const state = table.getSelectionState();
-            const selectMode = table.options.selectMode || 'page';
-            if (selectMode === 'all' && state.type === 'exclude') {
+            if (state.type === 'exclude') {
                 const totalCount = totalRowCount();
                 return Math.max(0, totalCount - state.ids.length);
             }

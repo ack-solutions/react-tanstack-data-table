@@ -26,6 +26,10 @@ export interface BulkActionsToolbarProps {
     onClear: () => void;
     onCopy?: () => void;
     renderBulkActions?: (selectionState: SelectionState) => ReactNode;
+    /** Every row the filters leave (`enableSelectAllMatching`): shown as "All 129 selected" when they are all selected. */
+    totalCount?: number;
+    /** Offered as "Select all 129" when the page is ticked and there are more (`enableSelectAllMatching`). */
+    onSelectAllMatching?: () => void;
     /** Injected by GridView; unused by the default bar (custom slots may use it). */
     engine?: unknown;
     /** Forwarded from `slotProps.bulkActionsToolbar` onto the bar root. */
@@ -40,6 +44,8 @@ export function BulkActionsToolbar({
     onClear,
     onCopy,
     renderBulkActions,
+    totalCount,
+    onSelectAllMatching,
     engine: _engine,
     sx,
     className,
@@ -50,11 +56,16 @@ export function BulkActionsToolbar({
     return (
         <GridBulkActionsToolbar {...rest} className={className} style={style} sx={sx}>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {locale.selectedRows(selectedCount)}
+                {selectionState.type === 'exclude' && totalCount != null ? locale.selectedOfAll(selectedCount, totalCount) : locale.selectedRows(selectedCount)}
             </Typography>
             <Button size="small" variant="text" onClick={onClear} sx={{ color: 'inherit', textTransform: 'none' }}>
                 {locale.clearSelection}
             </Button>
+            {onSelectAllMatching && totalCount != null ? (
+                <Button size="small" variant="text" data-select-all-matching="" onClick={onSelectAllMatching} sx={{ color: 'inherit', textTransform: 'none' }}>
+                    {locale.selectAllMatching(totalCount)}
+                </Button>
+            ) : null}
             {onCopy ? (
                 <Button size="small" variant="text" onClick={onCopy} sx={{ color: 'inherit', textTransform: 'none' }}>
                     {locale.copy}

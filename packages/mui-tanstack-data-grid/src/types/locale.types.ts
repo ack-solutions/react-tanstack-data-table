@@ -102,6 +102,10 @@ export interface DataTableLocaleText {
 
     // Selection / bulk
     selectedRows: (count: number) => string;
+    /** The bulk bar when every matching row is selected but some: "All 129 selected", "128 of 129 selected". */
+    selectedOfAll: (count: number, total: number) => string;
+    /** The bulk bar's offer to select every row the filters leave: "Select all 129". */
+    selectAllMatching: (total: number) => string;
     clearSelection: string;
     copy: string;
     /** Accessible name of a row's selection checkbox. */

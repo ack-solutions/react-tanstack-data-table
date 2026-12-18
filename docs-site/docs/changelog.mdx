@@ -30,8 +30,15 @@ format: each release groups changes as **Added** (new features), **Changed** (be
   marks it "Needs a wider grid" (new locale key `columnNeedsRoom`). New API
   `columnVisibility.isHiddenForRoom(id)`.
 
+- **Select every matching row in page mode** (`enableSelectAllMatching`). With the page ticked and more
+  rows, the bulk bar offers "Select all 129"; the selection becomes `{ ids: [], type: 'exclude' }` and the
+  bar says "All 129 selected", or "128 of 129 selected" with some taken out again. New API
+  `selection.selectAllMatching()`, new locale keys `selectAllMatching` and `selectedOfAll`. In server mode
+  the app acts on such a selection by its filters.
+
 ### Changed
 
+- **An `exclude` selection is counted in page mode too** (total less the rows taken out), as in "all" mode.
 - **Reset in the Columns panel also puts the widths back** (`resetColumnSizing`), with the visibility,
   order and pins.
 
