@@ -91,6 +91,9 @@ export interface DataTableLayout {
 export type LayoutSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 /** Imperative handle exposed via `apiRef`. */
+/** Where `api.data.scrollToRow` puts the row. */
+export type ScrollToRowAlign = 'auto' | 'start' | 'center' | 'end';
+
 export interface DataTableApi<T extends Record<string, any> = any> {
     table: {
         /** The underlying TanStack `Table` instance, for anything the grid API doesn't cover. */
@@ -303,6 +306,12 @@ export interface DataTableApi<T extends Record<string, any> = any> {
         getRowData: (rowId: string) => T | undefined;
         /** The row at a display index on the current page. */
         getRowByIndex: (index: number) => T | undefined;
+        /**
+         * Scroll a row of the rows shown (the current page) into view, also one not drawn yet under
+         * `enableVirtualization`. `align` is where it lands; `'auto'` (default) moves only when it is out of
+         * sight. Returns whether the row is among the rows shown.
+         */
+        scrollToRow: (rowId: string, options?: { align?: ScrollToRowAlign }) => boolean;
         /** Merge changes into a row (by id). The grid keeps a local copy until a new `data` prop or fetch replaces it. */
         updateRow: (rowId: string, updates: Partial<T>) => void;
         /** Merge changes into the row at an index in the data. */

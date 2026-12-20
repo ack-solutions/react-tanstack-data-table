@@ -16,6 +16,30 @@ format: each release groups changes as **Added** (new features), **Changed** (be
 
 ---
 
+## [2.4.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.4.0) — unreleased
+
+### Added
+
+- **`api.data.scrollToRow(rowId, { align })`** brings a row of the rows shown into view, also one the
+  virtualizer has not drawn yet, and answers whether the row is on the page. New type `ScrollToRowAlign`
+  (`'auto' | 'start' | 'center' | 'end'`).
+- Every body row carries **`data-row-id`**.
+
+### Changed
+
+- **`enableVirtualization` works with pagination.** A long page (say 500 rows a page) now draws only the
+  rows in sight; before, pagination turned virtualization off. Measured on a 500-row page: tick all and
+  refresh went from about 300 ms to about 30 ms. A grid that does not want it on a short page can pass
+  `enableVirtualization={rows.length > 100}`.
+
+### Fixed
+
+- **Virtual rows are measured once drawn**, as the docs said: rows taller than the estimate (wrapped text,
+  two-line cells) no longer leave the scrollbar and the last row out of place.
+- **The estimate defaults to the density's row height** (36 / 48 / 60), as the docs said, not a fixed 52.
+
+---
+
 ## [2.3.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.3.0) — unreleased
 
 ### Added

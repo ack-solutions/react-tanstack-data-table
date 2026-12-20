@@ -2,13 +2,13 @@
  * `apiRef` — state + data: read the table state; read, add, change and remove rows; refresh / reload.
  * Moved out of useDataTable unchanged; it reads the engine through `ctx`.
  */
-import type { DataRefreshApiInput, DataRefreshApiOptions } from '../../types/api.types';
+import type { DataRefreshApiInput, DataRefreshApiOptions, ScrollToRowAlign } from '../../types/api.types';
 import type { TableState } from '../../types/state.types';
 import type { DataTableApi } from '../../types/api.types';
 import type { EngineApiContext } from './context';
 
 export function installDataApi<T extends Record<string, any>>(api: DataTableApi<T>, ctx: EngineApiContext<T>): void {
-    const { dataRef, getRowId, localeTextRef, resetAllAndReload, serverDataRef, setServerData, setServerTotal, tableRef, triggerRefresh, uiRef } = ctx;
+    const { dataRef, getRowId, localeTextRef, resetAllAndReload, scrollToRowRef, serverDataRef, setServerData, setServerTotal, tableRef, triggerRefresh, uiRef } = ctx;
     api.state = {
         getTableState: () => tableRef.current.getState() as Partial<TableState>,
         getCurrentFilters: () => tableRef.current.getState().columnFilter,
@@ -34,6 +34,7 @@ export function installDataApi<T extends Record<string, any>>(api: DataTableApi<
         // By id across ALL loaded rows (it used to search only the current page).
         getRowData: (rowId: string) => tableRef.current.getCoreRowModel().rowsById[rowId]?.original as T | undefined,
         getRowByIndex: (index: number) => tableRef.current.getRowModel().rows[index]?.original as T | undefined,
+        scrollToRow: (rowId: string, options?: { align?: ScrollToRowAlign }) => scrollToRowRef.current(rowId, options?.align),
         getDataCount: () => getBaseData().length,
         getFilteredDataCount: () => tableRef.current.getFilteredRowModel().rows.length,
         updateRow: (rowId, updates) => {

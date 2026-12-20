@@ -17,12 +17,12 @@ import { useTheme } from '@mui/material/styles';
 import { useMemo, useReducer, useState, useRef, useCallback, useEffect, type RefObject } from 'react';
 
 import type { DataTableProps } from '../types/data-table.types';
-import type { DataTableApi, DataTableLayout, LayoutSaveStatus } from '../types/api.types';
+import type { DataTableApi, DataTableLayout, LayoutSaveStatus, ScrollToRowAlign } from '../types/api.types';
 import type { ViewBody } from '../types/views.types';
 import type { SavedView, SavedViewsFile } from '../types/views.types';
 import type { TableState, TableFilters, DataFetchMeta, DataRefreshOptions } from '../types/state.types';
 import type { ColumnFilterState } from '../types/filter.types';
-import type { DataTableDensity } from '../theme/tokens';
+import { DENSITY_PRESETS, type DataTableDensity } from '../theme/tokens';
 import type { ExportPhase, ExportProgressPayload } from '../types/export.types';
 
 import { gridFeatures, type RowOf, type TableOf } from './grid-features';
@@ -258,8 +258,6 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
     // otherwise it's uncontrolled (driven by the toolbar's density selector → ui.density).
     const controlledDensity: DataTableDensity | undefined =
         props.density ?? (props.tableSize === 'small' ? 'compact' : props.tableSize === 'medium' ? 'standard' : undefined);
-    // A fixed `rowHeight` is the exact virtualizer estimate; else the explicit estimate, else 52.
-    const estimateRowHeight = props.estimatedRowHeight ?? props.estimateRowHeight ?? props.rowHeight ?? 52;
 
     // Row actions: keep the latest callback in a ref so an inline `getRowActions`
     // doesn't change column identity every render; `hasRowActions` (a stable bool)
@@ -915,15 +913,33 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         return ui.selectionState.ids.length;
     }, [enableBulkActions, enableRowSelection, ui.selectionState, selectionTotal]);
 
-    // Same rule as the view (GridView only virtualizes without pagination): otherwise the
-    // virtualizer ran — scroll listener, measurements — for rows it never rendered.
-    const shouldVirtualize = enableVirtualization && !enablePagination && rows.length > 0;
+    // Same rule as the view: the rows of the model, which are one page's when paginated, so a long
+    // page (say 500 rows) draws only what is in sight. Rows are measured once drawn; the estimate is
+    // a fixed `rowHeight`, else the explicit estimate, else the density's row height.
+    const shouldVirtualize = enableVirtualization && rows.length > 0;
+    const estimateRowHeight = props.estimatedRowHeight ?? props.estimateRowHeight ?? props.rowHeight
+        ?? DENSITY_PRESETS[controlledDensity ?? ui.density]?.rowHeight ?? 52;
     const rowVirtualizer = useVirtualizer({
         count: rows.length,
         getScrollElement: () => tableContainerRef.current,
         estimateSize: () => estimateRowHeight,
         overscan: 8,
         enabled: shouldVirtualize,
+    });
+
+    // Brings one of the rows shown into view, drawn or not (`api.data.scrollToRow`): a virtual row is
+    // reached through the virtualizer, which draws it; any other is found by its `data-row-id`.
+    const scrollToRowRef = useLatestRef((rowId: string, align: ScrollToRowAlign = 'auto'): boolean => {
+        const index = rows.findIndex((row) => row.id === rowId);
+        if (index < 0) return false;
+        if (shouldVirtualize) {
+            rowVirtualizer.scrollToIndex(index, { align });
+            return true;
+        }
+        const id = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(rowId) : rowId;
+        const el = tableContainerRef.current?.querySelector(`[role="row"][data-row-id="${id}"]`);
+        el?.scrollIntoView?.({ block: align === 'auto' ? 'nearest' : align });
+        return !!el;
     });
 
     const serverKey = useMemo(() => {
@@ -1191,6 +1207,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             setServerTotal,
             setViewsFile,
             tableContainerRef,
+            scrollToRowRef,
             roomHiddenRef,
             tableRef,
             triggerRefresh,

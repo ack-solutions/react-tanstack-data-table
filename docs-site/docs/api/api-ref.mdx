@@ -9,7 +9,7 @@ sidebar_label: apiRef (imperative)
 # `apiRef` — imperative control
 
 Pass a ref to get an imperative handle for everything the grid can do — custom toolbars, external buttons,
-programmatic control. 128 methods in 20 namespaces.
+programmatic control. 129 methods in 20 namespaces.
 
 ```tsx
 import { useRef } from 'react';
@@ -198,6 +198,7 @@ Row grouping (`enableRowGrouping`, client data).
 | `getAllData` | `() => T[]` | All rows the grid holds (client: the full data; server: the loaded page). A copy. |
 | `getRowData` | `(rowId: string) => T \| undefined` | A row's data by id (any loaded row, not just the current page). |
 | `getRowByIndex` | `(index: number) => T \| undefined` | The row at a display index on the current page. |
+| `scrollToRow` | `(rowId: string, options?: { align?: ScrollToRowAlign }) => boolean` | Scroll a row of the rows shown (the current page) into view, also one not drawn yet under `enableVirtualization`. `align` is where it lands; `'auto'` (default) moves only when it is out of sight. Returns whether the row is among the rows shown. |
 | `updateRow` | `(rowId: string, updates: Partial<T>) => void` | Merge changes into a row (by id). The grid keeps a local copy until a new `data` prop or fetch replaces it. |
 | `updateRowByIndex` | `(index: number, updates: Partial<T>) => void` | Merge changes into the row at an index in the data. |
 | `insertRow` | `(newRow: T, index?: number) => void` | Insert a row (at `index`, default the end). |

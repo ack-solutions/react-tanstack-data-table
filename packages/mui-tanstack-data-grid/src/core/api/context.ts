@@ -9,6 +9,7 @@ import type { ColumnPinningState, TableOf } from '../../types/tanstack.types';
 import type { ColumnOrderState, PaginationState, RowPinningState, SortingState } from '@tanstack/react-table';
 import type { Dispatch, SetStateAction } from 'react';
 
+import type { ScrollToRowAlign } from '../../types/api.types';
 import type { DataTableDensity } from '../../theme/tokens';
 import type { ExcelWriter, ExportJobRef, ExportJobStatus, ExportMode, ExportProgressPayload, ExportRequest, ExportSink, ExportStateChange, ServerExportResult } from '../../types/export.types';
 import type { ColumnFilterState } from '../../types/filter.types';
@@ -49,6 +50,8 @@ export interface EngineApiContext<T extends Record<string, any>> {
     uiRef: Ref<EngineUIState>;
     dispatch: (action: EngineAction) => void;
     tableContainerRef: Ref<HTMLDivElement | null>;
+    /** Brings a row of the rows shown into view (set every render). */
+    scrollToRowRef: Ref<(rowId: string, align?: ScrollToRowAlign) => boolean>;
     /** The columns stepped aside for lack of room (`minGridWidth`), never saved. */
     roomHiddenRef: Ref<string[]>;
     dataRef: Ref<T[]>;

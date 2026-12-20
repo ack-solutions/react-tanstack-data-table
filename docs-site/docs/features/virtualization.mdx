@@ -43,8 +43,8 @@ they measure.
 | --- | --- |
 | Hundreds of client rows | Optional — the grid is fine without it. |
 | Thousands+ of client rows | **Enable it** with a bounded height. |
-| Server pagination | Not needed — you only hold one page in memory ([Server-side data](/features/server-side)). |
-| `enablePagination` | Virtualization is off while pagination is on — a page is already a bounded set of rows. Use one or the other. |
+| Server pagination | Needed only for long pages: a page of 500 rows draws only what is in sight. |
+| `enablePagination` | Virtualizes the current page (since 2.4). Turn it on for long pages only, e.g. `enableVirtualization={rows.length > 100}`. |
 | Uniform row height | Add `rowHeight` for the steadiest scrolling. |
 
 :::note[What's virtualized]
@@ -52,9 +52,21 @@ Only **rows** are virtualized; columns are always all rendered. Pinned rows and 
 filtering, selection, and list view all work with virtualization on.
 :::
 
+## Scroll to a row
+
+`api.data.scrollToRow(rowId, { align })` brings a row of the rows shown into view, drawn or not, and returns
+whether it is on the page. `align` is `'auto'` (default: moves only when it is out of sight), `'start'`,
+`'center'` or `'end'`.
+
+```tsx
+apiRef.current?.data.scrollToRow(openId, { align: 'center' });
+```
+
 ## Interaction with other features
 
 - **Selection / keyboard nav** track the underlying row model, so selecting or arrow-keying to an
   off-screen row works — it scrolls into view.
+- **Find in page** (the browser's own search) only finds the rows that are drawn. Use the grid's search for
+  the rest.
 - **Sticky header / footer** stay pinned while the virtual window scrolls between them.
 - **List view** ([List view](/features/list-view)) virtualizes its items the same way.

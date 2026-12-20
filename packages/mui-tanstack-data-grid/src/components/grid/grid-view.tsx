@@ -209,7 +209,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     const topCount = topRows.length;
     const allRenderedRows = topRows.length || bottomRows.length ? [...topRows, ...rows, ...bottomRows] : rows;
     const rowVirtualizer = actions.renderRowModel.rowVirtualizer;
-    const isVirtual = enableVirtualization && !enablePagination && rows.length > 0;
+    const isVirtual = enableVirtualization && rows.length > 0;
 
     // Publish column widths as CSS variables (recomputed only when sizing changes).
     // Var names use a CSS-safe id (dots → `_`) so nested accessorKey columns
@@ -678,7 +678,9 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         ));
     };
 
-    const renderRow = (row: RowOf<T> | undefined, displayIndex: number) => {
+    // `virtualIndex`: the row's place in the virtualizer, set only for a virtual row, which is measured
+    // once drawn so rows taller than the estimate (wrapped text, two-line cells) keep the scroll true.
+    const renderRow = (row: RowOf<T> | undefined, displayIndex: number, virtualIndex?: number) => {
         if (!row) return null;
         const isOdd = displayIndex % 2 === 1;
         const isSelected = table.getIsRowSelected?.(row.id) ?? false;
@@ -704,6 +706,9 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
             return (
                 <RowSlot
                     key={row.id}
+                    ref={virtualIndex != null ? rowVirtualizer.measureElement : undefined}
+                    data-index={virtualIndex}
+                    data-row-id={row.id}
                     {...rowSlotProps.rest}
                     role="row"
                     aria-rowindex={ariaRowIndex}
@@ -738,6 +743,9 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
             <Fragment key={row.id}>
             <RowSlot
                 {...rowSlotProps.rest}
+                ref={virtualIndex != null ? rowVirtualizer.measureElement : undefined}
+                data-index={virtualIndex}
+                data-row-id={row.id}
                 role="row"
                 aria-rowindex={ariaRowIndex}
                 aria-level={isTree ? row.depth + 1 : undefined}
@@ -900,7 +908,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         getRowClassName, renderDetailPanel, renderListItem, props.getRowActions, props.isRowSelectable,
         props.enableRowSelection, CellSlot, RowSlot, ListItemSlot, DetailPanelSlot,
     ];
-    const renderMemoRow = (row: RowOf<T> | undefined, displayIndex: number) => {
+    const renderMemoRow = (row: RowOf<T> | undefined, displayIndex: number, virtualIndex?: number) => {
         if (!row) return null;
         const focusedCol = kbd.focused.row === displayIndex + 1 ? kbd.focused.col : -1;
         const deps = [
@@ -916,7 +924,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
             // A group row's checkbox reflects its child rows' selection.
             row.getIsGrouped?.() ? tableState.selectionState : null,
         ];
-        return <MemoRow key={row.id} render={() => renderRow(row, displayIndex)} deps={deps} />;
+        return <MemoRow key={row.id} render={() => renderRow(row, displayIndex, virtualIndex)} deps={deps} />;
     };
 
     const renderBody = () => {
@@ -975,7 +983,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
             return (
                 <>
                     {paddingTop > 0 ? <div style={{ height: paddingTop }} /> : null}
-                    {virtualRows.map((vr) => renderMemoRow(rows[vr.index], topCount + vr.index))}
+                    {virtualRows.map((vr) => renderMemoRow(rows[vr.index], topCount + vr.index, vr.index))}
                     {paddingBottom > 0 ? <div style={{ height: paddingBottom }} /> : null}
                 </>
             );
