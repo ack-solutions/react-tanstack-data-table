@@ -216,3 +216,19 @@ test('slots.bulkActionsToolbar (custom bar) gets grid props + slotProps rest, bu
     assert.ok(html.includes('data-extra="EXTRA_OK"'), 'slotProps.bulkActionsToolbar rest reaches the custom bar');
     assert.ok(html.includes('data-count="1"'), 'grid-injected selectedCount wins — slotProps cannot clobber it (rest-first)');
 });
+
+test('2.5 props render on the server: no window needed, nothing switches before the grid is measured', () => {
+    const html = renderToStaticMarkup(React.createElement(DataTable, {
+        columns, data: [{ id: 1, name: 'Ann' }],
+        enableColumnVisibility: true, toolbarVariant: 'auto', listViewBelowWidth: 800, footerCompactBelowWidth: 600,
+        renderListItem: () => React.createElement('span', { 'data-li': '' }), enablePagination: true,
+        fillHeight: true, backToTop: true, enableVirtualization: true, virtualizationThreshold: 50,
+        clearSelectionOnQueryChange: true, selectionResetKey: 'x', columnMenuFilter: 'always',
+    }));
+    assert.ok(html.includes('role="columnheader"'), 'the table, not the list, until measured');
+    assert.ok(!html.includes('data-li'));
+    assert.ok(html.includes('>Columns<'), 'labelled toolbar until measured');
+    assert.ok(html.includes('Rows per page'));
+    assert.ok(html.includes('height:360px'), 'fillHeight starts at its minHeight');
+    assert.ok(!html.includes('data-back-to-top'));
+});

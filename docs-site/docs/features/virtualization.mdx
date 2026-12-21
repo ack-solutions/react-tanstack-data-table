@@ -21,9 +21,9 @@ dataset, so a grid backed by tens of thousands of client-side rows stays smooth 
 />
 ```
 
-Virtualization only kicks in when the body **scrolls**, so pair it with a bounded height — `height`,
-`maxHeight`, or `stickyHeader` (see [Layout](/features/layout)). In an auto-height grid every row is laid
-out anyway, so there's nothing to virtualize.
+The virtualizer needs a box that **scrolls**, so pair it with a bounded height — `height`, `maxHeight`,
+`fillHeight` or `stickyHeader` (see [Layout](/features/layout)). Without one, `enableVirtualization`
+caps the grid at 480 px.
 
 ## Props
 
@@ -32,6 +32,7 @@ out anyway, so there's nothing to virtualize.
 | `enableVirtualization` | `boolean` | `false` | Turn on windowed rendering for large client datasets. |
 | `estimatedRowHeight` | `number` | density row height | Seed the virtualizer's size estimate. Set it close to your real row height so the scrollbar is accurate before rows measure. |
 | `rowHeight` | `number` | — | **Fixed** row height (px). When every row is the same height, this is faster and steadier than estimation. |
+| `virtualizationThreshold` | `number` | `0` | Under this many rows nothing is virtualized and every row is drawn plainly. |
 
 Rows are measured after render, so variable-height rows (e.g. [`wrapText`](/features/cells#alignment--wrapping)
 or a [detail panel](/features/expansion)) still work — `estimatedRowHeight` just reduces scroll jitter until
@@ -52,6 +53,24 @@ Only **rows** are virtualized; columns are always all rendered. Pinned rows and 
 filtering, selection, and list view all work with virtualization on.
 :::
 
+## When the page scrolls the grid
+
+Where the grid grows with its rows and the page (or a pane) scrolls them — `maxHeight="none"`, or
+`fillHeight` inside a pane — there is no box to virtualize against. With `enableVirtualization` the grid
+then draws every row (and list item) but marks them `content-visibility: auto`, so the browser skips
+painting the ones out of sight. A row's real height is remembered once drawn; the density's row height
+stands in until then. `api.data.scrollToRow`, tick all and keyboard navigation work the same way.
+
+```tsx
+// Only says "this list can be long"; the grid picks the virtualizer or the paint fallback.
+<DataTable enableVirtualization virtualizationThreshold={50} fillHeight={{ bottomOffset: 24 }} … />
+```
+
+## Only for long lists — `virtualizationThreshold`
+
+Under `virtualizationThreshold` rows nothing is virtualized: every row is drawn plainly, so the browser's
+Find in page sees them all on a normal page. Default `0` (always).
+
 ## Scroll to a row
 
 `api.data.scrollToRow(rowId, { align })` brings a row of the rows shown into view, drawn or not, and returns
@@ -67,6 +86,6 @@ apiRef.current?.data.scrollToRow(openId, { align: 'center' });
 - **Selection / keyboard nav** track the underlying row model, so selecting or arrow-keying to an
   off-screen row works — it scrolls into view.
 - **Find in page** (the browser's own search) only finds the rows that are drawn. Use the grid's search for
-  the rest.
+  the rest, or `virtualizationThreshold` so short pages are drawn whole.
 - **Sticky header / footer** stay pinned while the virtual window scrolls between them.
 - **List view** ([List view](/features/list-view)) virtualizes its items the same way.

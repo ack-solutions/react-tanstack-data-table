@@ -4,7 +4,7 @@ sidebar_label: Height & scrolling
 ---
 
 import LiveDemo from '@site/src/demo/LiveDemo';
-import { HeightAutoDemo, HeightCappedDemo, HeightFillDemo } from '@site/src/demo/demos';
+import { HeightAutoDemo, HeightCappedDemo, HeightFillDemo, BackToTopDemo, GridWidthDemo } from '@site/src/demo/demos';
 
 # Height & scrolling
 
@@ -16,6 +16,7 @@ and the body scrolls between them. You only choose **how tall the grid is** — 
 | **Auto** _(default)_ | no height bound | Grid grows to its content; no inner scroll. |
 | **Capped** | `maxHeight={400}` | Body grows to the cap, then scrolls. |
 | **Fixed / fill** | `height={400}` or `height="100%"` | Grid is exactly that tall; the body flexes to fill and scrolls. |
+| **Window fill** | `fillHeight` | Grid reaches the bottom of the window; only the rows scroll. |
 
 :::tip[No `minHeight` needed]
 For the body to scroll between a pinned header and footer, the grid just needs a **bounded height** —
@@ -75,20 +76,93 @@ has a visible effect when there's a footer (i.e. `enablePagination`).
 // equivalent to: maxHeight={480} with the header pinned
 ```
 
+## Fill the window — `fillHeight`
+
+For a list page where only the rows should scroll: the grid reaches from where it starts to the bottom of
+the window, so the header, the totals row and the footer stay in sight and the page itself does not
+scroll.
+
+```tsx
+<DataTable columns={columns} data={rows} fillHeight={{ bottomOffset: 24 }} enablePagination />
+```
+
+- It follows a window resize and anything above the grid that changes height (a summary that folds or
+  loads, a page entrance animation).
+- `minHeight` (default `360`): in a short window the grid keeps this height and the page scrolls.
+- `bottomOffset` (default `0`): space left under the grid, e.g. your page's bottom padding.
+- **Inside a box that scrolls by itself** (a tab panel, a side pane with `overflow: auto`) it does
+  nothing: there `height` / `maxHeight` apply, and with neither the grid grows with its rows.
+
+## No cap — `maxHeight="none"`
+
+`stickyHeader`, `stickyFooter` and `enableVirtualization` cap the grid at `480` px when no height is
+given. `maxHeight="none"` asks for no cap: the grid grows with its rows and the page scrolls them. With
+`enableVirtualization` the rows are then drawn but not painted while out of sight (see
+[Virtualization](/features/virtualization#when-the-page-scrolls-the-grid)).
+
+## Back to top — `backToTop`
+
+Once the rows are scrolled down more than one screen, the footer shows **Back to top**. It scrolls back to
+the first row (smoothly, also with virtualized rows; at once if the user prefers reduced motion), moves focus to the first row, and goes
+away at the top. It works whether the grid scrolls its own rows or the page (or a pane) scrolls the grid;
+then the footer stays at the bottom of what is in sight (sticky), so the button is always reachable.
+
+<LiveDemo>{() => <BackToTopDemo />}</LiveDemo>
+
+```tsx
+<DataTable columns={columns} data={rows} height={320} backToTop />
+// show it sooner
+<DataTable … backToTop={{ threshold: 200 }} />
+// from your own button
+apiRef.current?.layout.scrollToTop();
+```
+
+Its text is `localeText.backToTop`, its icon `slots.backToTopIcon`; `slots.backToTop` replaces the whole
+control (it gets `{ onClick, label, Icon }`) and `slotProps.backToTop` goes to the button.
+
+## Follow the grid's own width
+
+A list beside an open record, in a tab or a dialog is narrow while the window is wide, so these follow the
+**grid's own box**, not the window. Drag the corner of the box below to try them.
+
+<LiveDemo>{() => <GridWidthDemo />}</LiveDemo>
+
+```tsx
+<DataTable
+  toolbarVariant="auto"          // labels from 950 px (toolbarTextMinWidth), icons below
+  listViewBelowWidth={800}       // list view below 800 px (needs renderListItem)
+  footerCompactBelowWidth={600}  // no "Rows per page" below 600 px
+  onGridWidthChange={(w) => setWidth(w)}
+  renderListItem={…}
+/>
+```
+
+The user's own list toggle wins over `listViewBelowWidth` once used, and a controlled `listView` always
+wins. The width is measured once (one shared observer), before the first paint;
+`apiRef.current.layout.getGridWidth()` reads it on demand.
+
 ## Props
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `maxHeight` | `string \| number` | `480`¹ | Cap the scroll viewport; the body scrolls past it. Active on its own. |
+| `maxHeight` | `string \| number` | `480`¹ | Cap the scroll viewport; the body scrolls past it. Active on its own. `'none'`: no cap. |
 | `height` | `string \| number` | — | Fix the grid height; `'100%'` fills a sized parent. |
 | `minHeight` | `string \| number` | — | Optional floor so a near-empty grid doesn't collapse. |
 | `stickyHeader` | `boolean` | — | Pin the header; on its own bounds the body at `maxHeight`. |
 | `stickyFooter` | `boolean` | — | Pin the pagination footer; like `stickyHeader`, bounds the body. |
+| `fillHeight` | `boolean \| { minHeight?, bottomOffset? }` | — | Reach the bottom of the window (see above). |
+| `backToTop` | `boolean \| { threshold? }` | — | Footer "Back to top" button past `threshold` (default one screen). |
+| `toolbarVariant` | `'icon' \| 'text' \| 'auto'` | `'icon'` | `'auto'`: labels from `toolbarTextMinWidth` (`950`). |
+| `listViewBelowWidth` | `number` | — | List view below this grid width. |
+| `footerCompactBelowWidth` | `number` | — | No "Rows per page" below this grid width. |
+| `onGridWidthChange` | `(width: number) => void` | — | The grid's own width changed. |
 
 ¹ `maxHeight` only defaults to `480` in a bounded mode (`stickyHeader` / `stickyFooter` /
 `enableVirtualization`). With no bound at all the grid stays auto-height.
 
 :::note[Virtualization]
-`enableVirtualization` needs a bounded height to know its viewport. Any of the modes above provides one —
-`maxHeight`, `height`, or `stickyHeader` (which applies the default cap).
+`enableVirtualization` virtualizes against a bounded height. Any of the modes above provides one —
+`maxHeight`, `height`, `fillHeight`, or `stickyHeader` (which applies the default cap). Where the page
+scrolls the grid instead (`maxHeight="none"`, or `fillHeight` inside a pane) every row is drawn and the
+browser skips painting the ones out of sight.
 :::

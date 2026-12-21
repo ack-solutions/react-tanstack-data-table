@@ -62,6 +62,29 @@ export function LayoutControlWithSort<T extends Record<string, any>>(props: Layo
   return <LayoutControl {...props} engine={{ ...props.engine, api: { ...api, layout } }} />;
 }
 export const withRecipe = <DataTable columns={columns} data={[]} slots={{ layoutControl: LayoutControlWithSort }} enableReset resetActions={['columnOrder', 'columnVisibility', 'grouping']} />;
+// 2.5.0 (#31, #26): all optional.
+export const grid25 = (
+  <DataTable
+    columns={columns}
+    data={[]}
+    backToTop={{ threshold: 200 }}
+    fillHeight={{ minHeight: 360, bottomOffset: 24 }}
+    maxHeight="none"
+    enableVirtualization
+    virtualizationThreshold={50}
+    toolbarVariant="auto"
+    toolbarTextMinWidth={950}
+    listViewBelowWidth={800}
+    footerCompactBelowWidth={600}
+    onGridWidthChange={(w: number) => void w}
+    clearSelectionOnQueryChange
+    selectionResetKey={'tab-1'}
+    columnMenuFilter="always"
+    localeText={{ backToTop: 'Back to top' }}
+    slots={{ backToTopIcon: () => null, backToTop: ({ onClick, label }: { onClick: () => void; label: string }) => <button onClick={onClick}>{label}</button> }}
+  />
+);
+export const scrollTop = (api: DataTableApi<any>) => { api.layout.scrollToTop(); return api.layout.getGridWidth(); };
 export const theme = createDataTableTheme;
 // 2.2: totals from the server and columns that step aside for room.
 export const withServerTotals = <DataTable columns={[{ accessorKey: 'name', header: 'Name', minGridWidth: 900 }]} data={[]} dataMode="server" rowCount={0}

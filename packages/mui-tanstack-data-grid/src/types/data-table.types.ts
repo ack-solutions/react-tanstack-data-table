@@ -41,6 +41,20 @@ import type {
 /** How built-in toolbar controls render: `'icon'` (icon + tooltip) or `'text'` (icon + label). */
 export type ToolbarVariant = 'icon' | 'text';
 
+/** `fillHeight` options: the grid reaches the bottom of the window, so only its rows scroll. */
+export interface DataTableFillHeight {
+    /** The smallest height (px, default `360`); below it the grid keeps this height and the page scrolls. */
+    minHeight?: number;
+    /** Space left under the grid (px, default `0`), e.g. the page's bottom padding. */
+    bottomOffset?: number;
+}
+
+/** `backToTop` options. */
+export interface DataTableBackToTop {
+    /** How far the rows must be scrolled (px) before the button shows. Default: one screen (the scroll box's height). */
+    threshold?: number;
+}
+
 /** The built-in toolbar controls that can go under the toolbar's More menu (`toolbarOverflow`). */
 export type ToolbarOverflowControl = 'columns' | 'density' | 'export' | 'refresh' | 'reset' | 'viewToggle';
 
@@ -168,6 +182,17 @@ export interface DataTableProps<T extends Record<string, any>> {
      * selected" with some taken out again (`localeText.selectedOfAll`).
      */
     enableSelectAllMatching?: boolean;
+    /**
+     * Clears the selection when the rows change meaning: the quick search, a column filter or
+     * `externalFilters` changes. Sorting, turning a page and refreshing keep it. Off by default.
+     * `onSelectionChange` fires once with the empty selection.
+     */
+    clearSelectionOnQueryChange?: boolean;
+    /**
+     * Clears the selection whenever this value changes (compared with `Object.is`), e.g. the app's
+     * own tab or "Show deleted". Lets the app say so without calling the API from an effect.
+     */
+    selectionResetKey?: unknown;
     /** Override built-in UI strings (operators, toolbar, pagination, …). Falls back to `enUS`. */
     localeText?: Partial<DataTableLocaleText>;
     /**
@@ -375,6 +400,13 @@ export interface DataTableProps<T extends Record<string, any>> {
      */
     columnMenuOverlay?: boolean;
     /**
+     * When the column menu offers **Filter**. `'auto'` (default): only while the built-in filter
+     * control is shown (a `slots.columnFilterControl` hides it, as the replacement may not open a
+     * panel). `'always'`: whenever filtering is on; the item calls `api.filtering.openColumnFilter`,
+     * which a custom control reads from `engine.signals.filterPanelRequest`.
+     */
+    columnMenuFilter?: 'auto' | 'always';
+    /**
      * Edge shadow on the last left-pinned / first right-pinned column. `'scroll'`
      * (default) — only while content is scrolled under that side. `'always'` — always
      * drawn. `'none'` — never. Its colour is the `--dt-pinned-shadow` token.
@@ -443,6 +475,13 @@ export interface DataTableProps<T extends Record<string, any>> {
     listView?: boolean;
     /** Called when the built-in toolbar toggle switches modes (for controlled `listView`). */
     onListViewChange?: (listView: boolean) => void;
+    /**
+     * List view turns on while the grid is narrower than this (px), when `renderListItem` is
+     * given. The user's own toggle wins once used; a controlled `listView` always wins.
+     */
+    listViewBelowWidth?: number;
+    /** Called with the grid's own width (px) when it changes; measured on the grid, not the window. */
+    onGridWidthChange?: (width: number) => void;
     // ── Saving the layout (the toolbar Layout control) ───────────────────────────
     /**
      * How the layout (column widths, order, pinning, hidden columns, density, grouping) is
@@ -486,6 +525,8 @@ export interface DataTableProps<T extends Record<string, any>> {
     onPaginationChange?: (pagination: PaginationState) => void;
     /** Page-size choices in the footer (default `[5, 10, 25, 50, 100]`); `[]` hides the selector. */
     rowsPerPageOptions?: number[];
+    /** Below this grid width (px) the footer drops "Rows per page" (label and select) and keeps the range and arrows. */
+    footerCompactBelowWidth?: number;
 
     // ── Clipboard ─────────────────────────────────────────────────────────
     /** Show a "Copy" action in the bulk-actions bar (also available via `apiRef.clipboard`). */
@@ -564,12 +605,34 @@ export interface DataTableProps<T extends Record<string, any>> {
     height?: string | number;
     /** Optional floor so a near-empty grid doesn't collapse. */
     minHeight?: string | number;
+    /**
+     * The grid reaches from where it starts to the bottom of the window, so the page does not
+     * scroll and only the rows do (header, totals and footer stay in sight). Follows a window
+     * resize and anything above the grid that changes height. Does nothing inside a box that
+     * scrolls by itself (a tab, a side pane): there `height` / `maxHeight` apply, else the grid
+     * grows with its rows. `true` or `{ minHeight, bottomOffset }`. Off by default.
+     */
+    fillHeight?: boolean | DataTableFillHeight;
+    /**
+     * A "Back to top" button in the footer once the rows are scrolled past `threshold` (default
+     * one screen). It scrolls back to the first row (smoothly; at once if the user prefers reduced
+     * motion) and moves focus there. Where the page or a pane scrolls the grid, the footer stays at
+     * the bottom of what is in sight, so the button is reachable. Works when the grid
+     * scrolls its own rows and when the page (or a pane) scrolls it. Off by default.
+     * Also `apiRef.current.layout.scrollToTop()`.
+     */
+    backToTop?: boolean | DataTableBackToTop;
     /** @deprecated Renamed to `stickyHeader`. */
     enableStickyHeaderOrFooter?: boolean;
 
     // ── Virtualization ────────────────────────────────────────────────────
     enableVirtualization?: boolean;
     estimatedRowHeight?: number;
+    /**
+     * Under this many rows nothing is virtualized and every row is drawn plainly (the browser's
+     * Find in page sees them all). Default `0`: `enableVirtualization` always applies.
+     */
+    virtualizationThreshold?: number;
     /** @deprecated Renamed to `estimatedRowHeight`. */
     estimateRowHeight?: number;
 
@@ -578,8 +641,11 @@ export interface DataTableProps<T extends Record<string, any>> {
      * How the built-in toolbar controls render:
      *  - `'icon'` (default) — icon-only buttons with a tooltip (compact).
      *  - `'text'` — a labelled button (icon **+** text), clearer for new users.
+     *  - `'auto'` — `'text'` while the grid is at least `toolbarTextMinWidth` wide, `'icon'` below.
      */
-    toolbarVariant?: ToolbarVariant;
+    toolbarVariant?: ToolbarVariant | 'auto';
+    /** With `toolbarVariant="auto"`: the grid width (px) from which the controls show their labels. Default `950`. */
+    toolbarTextMinWidth?: number;
     /**
      * Puts the built-in controls (Columns, Density, Export, Refresh, Reset, the list toggle) under
      * one More (⋮) menu, except those in `keep`; each item opens what its button opens. For a

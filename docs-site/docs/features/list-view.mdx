@@ -89,6 +89,17 @@ const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
 <DataTable columns={columns} data={rows} listView={isMobile} renderListItem={…} />
 ```
 
+### By the grid's width — `listViewBelowWidth`
+
+A grid beside an open record or in a dialog is narrow on a wide screen. `listViewBelowWidth` switches by
+the **grid's own** width instead of the window's:
+
+```tsx
+<DataTable listViewBelowWidth={800} enableListView renderListItem={…} />
+```
+
+The user's own toggle wins once used; a controlled `listView` always wins.
+
 ## What carries over (and what's off)
 
 | Still works | Off in list view (column concepts) |
@@ -107,6 +118,7 @@ click). Everything else — row actions, expansion, selection — you compose in
 | `listView` | `boolean` | Controlled current mode. |
 | `onListViewChange` | `(next: boolean) => void` | Called by the toolbar toggle (for controlled mode). |
 | `enableListView` | `boolean` | Show the grid ⇄ list toggle in the toolbar. |
+| `listViewBelowWidth` | `number` | List view while the grid is narrower than this (px). |
 | `rowHeight` | `number` | Fixed row height in px (overrides the density row height). |
 
 :::note[Theming & slots]

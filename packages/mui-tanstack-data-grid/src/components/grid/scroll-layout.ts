@@ -9,6 +9,11 @@
  *    it the body scrolls.
  *  - **Fixed / fill** (`height`) — the grid is exactly `height` (use `'100%'` to
  *    fill a flex or positioned parent); the body flexes to fill and scrolls.
+ *  - **Window fill** (`fillHeight`) — `height` measured to the bottom of the window. Where it
+ *    does nothing (inside a pane that scrolls) the other props apply, and with none the grid
+ *    grows with its rows (no default cap).
+ *
+ * `maxHeight="none"` asks for no cap at all, also with virtualization or a sticky header.
  *
  * In every bounded mode the header stays pinned to the top and the footer
  * (pagination) to the bottom while the body scrolls between them. That pinning
@@ -26,13 +31,17 @@ export interface ScrollLayoutInput {
     height?: string | number;
     /** Optional floor so a near-empty grid does not collapse. */
     minHeight?: string | number;
-    /** Cap the scroll viewport; beyond it the body scrolls. */
+    /** Cap the scroll viewport; beyond it the body scrolls. `'none'`: no cap. */
     maxHeight?: string | number;
+    /** `fillHeight`: the measured height in px, or `'inactive'` where it does nothing. */
+    fill?: number | 'off' | 'inactive';
 }
 
 export interface ScrollLayout {
     /** True when the grid is height-bounded and the body becomes a scroll viewport. */
     scrollable: boolean;
+    /** True when the root has a height or a cap, so its rows can scroll inside it (else the page scrolls them). */
+    bounded: boolean;
     /** Inline style for `GridRoot` (`height` / `minHeight`), or `undefined`. */
     rootStyle?: CSSProperties;
     /** Inline style for `GridScroller` (`maxHeight`), or `undefined`. */
@@ -46,7 +55,10 @@ const isSet = (v: string | number | undefined | null): v is string | number =>
     v !== undefined && v !== null && v !== '';
 
 export function resolveScrollLayout(input: ScrollLayoutInput): ScrollLayout {
-    const { stickyHeader, stickyFooter, enableVirtualization, height, minHeight, maxHeight } = input;
+    const { stickyHeader, stickyFooter, enableVirtualization, minHeight, fill = 'off' } = input;
+    const height = typeof fill === 'number' ? fill : input.height;
+    const noCap = input.maxHeight === 'none' || fill === 'inactive';
+    const maxHeight = input.maxHeight === 'none' ? undefined : input.maxHeight;
     const hasHeight = isSet(height);
     const hasMax = isSet(maxHeight);
     const hasMin = isSet(minHeight);
@@ -69,11 +81,12 @@ export function resolveScrollLayout(input: ScrollLayoutInput): ScrollLayout {
     // A fixed `height` already bounds the root; a `maxHeight` would fight it, so it's ignored.
     if (!hasHeight) {
         if (hasMax) rootStyle.maxHeight = maxHeight;
-        else if (scrollable) rootStyle.maxHeight = DEFAULT_MAX_HEIGHT;
+        else if (scrollable && !noCap) rootStyle.maxHeight = DEFAULT_MAX_HEIGHT;
     }
 
     return {
         scrollable,
+        bounded: rootStyle.height !== undefined || rootStyle.maxHeight !== undefined,
         rootStyle: Object.keys(rootStyle).length ? rootStyle : undefined,
         // The scroller carries no height bound — it flexes within the bounded root.
         scrollerStyle: undefined,

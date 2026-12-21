@@ -25,17 +25,24 @@ export interface GridFooterSectionProps {
     locale: DataTableLocaleText;
     slots: Partial<DataTableSlots> | undefined;
     slotProps: DataTableSlotProps | undefined;
+    /** Narrow grid (`footerCompactBelowWidth`): no "Rows per page" label and select. */
+    compact?: boolean;
+    /** After the footer's own controls (the Back to top button). */
+    trailing?: ReactNode;
+    /** Stay at the bottom of the box that scrolls the grid (the page or a pane), for `backToTop`. */
+    sticky?: boolean;
 }
 
 export function GridFooterSection(props: GridFooterSectionProps): ReactNode {
-    const { FooterSlot, footerSlotProps, footerFilter, enablePagination, rowsPerPageOptions, pagination, totalRows, api, locale, slots, slotProps } = props;
+    const { FooterSlot, footerSlotProps, footerFilter, enablePagination, rowsPerPageOptions, pagination, totalRows, api, locale, slots, slotProps, compact, trailing, sticky } = props;
     // ComponentType<any>: the slot union otherwise loses TablePagination's `component` prop.
     const PaginationComponent = (slots?.pagination ?? TablePagination) as ComponentType<any>;
     // Keep the current pageSize in the options so MUI's Select always has a matching value
     // (avoids its out-of-range console error when the active pageSize isn't one of the
     // configured choices). `[]` still hides the selector.
-    const pageSizeOptions =
-        rowsPerPageOptions.length > 0 && !rowsPerPageOptions.includes(pagination.pageSize)
+    const pageSizeOptions = compact
+        ? []
+        : rowsPerPageOptions.length > 0 && !rowsPerPageOptions.includes(pagination.pageSize)
             ? [...rowsPerPageOptions, pagination.pageSize].sort((a, b) => a - b)
             : rowsPerPageOptions;
     return (
@@ -46,8 +53,12 @@ export function GridFooterSection(props: GridFooterSectionProps): ReactNode {
             // With a footerFilter the footer is a flex row: filter on the left, pagination on the
             // right — but below `sm` it wraps, so the pager drops to its own line.
             data-has-footer-filter={footerFilter ? '' : undefined}
+            data-compact={compact ? '' : undefined}
+            data-sticky={sticky ? '' : undefined}
             sx={mergeSx(
-                footerFilter ? { display: 'flex', alignItems: 'center', flexWrap: { xs: 'wrap', sm: 'nowrap' } } : undefined,
+                // Opaque: the rows pass under it.
+                sticky ? { position: 'sticky', bottom: 0, zIndex: 'var(--dt-z-header)', backgroundColor: 'var(--dt-pinned-bg)' } : undefined,
+                footerFilter ? { display: 'flex', alignItems: 'center', flexWrap: { xs: 'wrap', sm: 'nowrap' } } : trailing ? { display: 'flex', alignItems: 'center' } : undefined,
                 footerSlotProps.sx,
             )}
         >
@@ -67,7 +78,9 @@ export function GridFooterSection(props: GridFooterSectionProps): ReactNode {
                                   minWidth: 0,
                                   maxWidth: '100%',
                               }
-                            : undefined
+                            : trailing
+                              ? { flex: '1 1 auto', minWidth: 0, width: 'auto' }
+                              : undefined
                     }
                 >
                     <PaginationComponent
@@ -85,6 +98,7 @@ export function GridFooterSection(props: GridFooterSectionProps): ReactNode {
                     />
                 </GridPagination>
             ) : null}
+            {trailing}
         </FooterSlot>
     );
 }

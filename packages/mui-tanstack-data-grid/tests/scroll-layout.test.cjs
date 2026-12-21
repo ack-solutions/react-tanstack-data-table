@@ -87,3 +87,18 @@ test('empty-string values are treated as unset', () => {
     assert.equal(r.rootStyle, undefined);
     assert.equal(r.scrollerStyle, undefined);
 });
+
+test('2.5: fillHeight sets the height; inactive fill and maxHeight="none" leave no cap', () => {
+    const fill = resolveScrollLayout({ enableVirtualization: true, fill: 640, height: 300 });
+    assert.deepEqual(fill.rootStyle, { height: 640 }, 'the measured fill wins over height');
+    assert.equal(fill.bounded, true);
+    const inactive = resolveScrollLayout({ enableVirtualization: true, fill: 'inactive' });
+    assert.equal(inactive.rootStyle, undefined, 'no default 480 cap');
+    assert.equal(inactive.bounded, false);
+    assert.deepEqual(resolveScrollLayout({ fill: 'inactive', height: 400 }).rootStyle, { height: 400 }, 'inside a pane the own height applies');
+    const none = resolveScrollLayout({ stickyHeader: true, enableVirtualization: true, maxHeight: 'none' });
+    assert.equal(none.rootStyle, undefined);
+    assert.equal(none.bounded, false);
+    assert.equal(resolveScrollLayout({ enableVirtualization: true }).bounded, true, 'the 2.4 default cap still bounds');
+    assert.equal(resolveScrollLayout({}).bounded, false);
+});

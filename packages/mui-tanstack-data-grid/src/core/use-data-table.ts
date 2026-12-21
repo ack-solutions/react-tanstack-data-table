@@ -12,6 +12,8 @@
 import { useTable } from '@tanstack/react-table';
 import type { RowPinningState, PaginationState } from '@tanstack/react-table';
 import type { ColumnPinningState } from '../types/tanstack.types';
+import { resolveScrollLayout, type ScrollLayout } from '../components/grid/scroll-layout';
+import { useFillHeight, useGridWidth } from './use-grid-measure';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useTheme } from '@mui/material/styles';
 import { useMemo, useReducer, useState, useRef, useCallback, useEffect, type RefObject } from 'react';
@@ -107,6 +109,12 @@ export interface UseDataTableResult<T extends Record<string, any> = any> {
         savedViews: SavedView[];
         activeViewId: string | null;
         viewsDirty: boolean;
+        /** The height model: root styles, and whether the rows scroll inside the grid (`bounded`). */
+        scrollLayout: ScrollLayout;
+        /** `'rows'`: the virtualizer draws the rows in sight; `'paint'`: every row is drawn, painting skipped out of sight; `'off'`. */
+        virtualization: 'rows' | 'paint' | 'off';
+        /** The grid's own width (px) while something follows it (`minGridWidth`, the width props), else `null`. */
+        gridWidth: number | null;
         /** The Layout control (one saved layout): mode, dirty flag, what changed, save status. */
         layout: {
             /** The grid can save a layout (`stateKey`, `onLayoutSave` or `savedLayout`). */
@@ -610,16 +618,14 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         walk(enhancedColumns as any[]);
         return found;
     }, [enhancedColumns]);
-    const [gridWidth, setGridWidth] = useState<number | null>(null);
+    // One measurement of the grid's own box for everything that follows its width.
+    const wantGridWidth = roomColumns.length > 0 || props.toolbarVariant === 'auto' || props.listViewBelowWidth != null
+        || props.footerCompactBelowWidth != null || !!props.onGridWidthChange;
+    const gridWidth = useGridWidth(tableContainerRef, wantGridWidth);
+    const onGridWidthChangeRef = useLatestRef(props.onGridWidthChange);
     useEffect(() => {
-        const el = tableContainerRef.current;
-        if (!roomColumns.length || !el || typeof ResizeObserver === 'undefined') return undefined;
-        const measure = () => setGridWidth(el.clientWidth);
-        const ro = new ResizeObserver(measure);
-        ro.observe(el);
-        measure();
-        return () => ro.disconnect();
-    }, [roomColumns.length]);
+        if (gridWidth != null) onGridWidthChangeRef.current?.(gridWidth);
+    }, [gridWidth, onGridWidthChangeRef]);
     const roomHidden = useMemo(
         () => (gridWidth == null ? [] : roomColumns.filter((c) => gridWidth < c.min).map((c) => c.id)),
         [gridWidth, roomColumns],
@@ -916,7 +922,27 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
     // Same rule as the view: the rows of the model, which are one page's when paginated, so a long
     // page (say 500 rows) draws only what is in sight. Rows are measured once drawn; the estimate is
     // a fixed `rowHeight`, else the explicit estimate, else the density's row height.
-    const shouldVirtualize = enableVirtualization && rows.length > 0;
+    // `fillHeight` and the height props decide whether the rows scroll inside the grid. If they do,
+    // the virtualizer draws only the rows in sight ('rows'); if the page (or a pane) scrolls them,
+    // there is no box to virtualize against, so every row is drawn and the browser skips painting
+    // the ones out of sight (`content-visibility`, 'paint'). Under `virtualizationThreshold` rows
+    // nothing is virtualized ('off').
+    const fill = useFillHeight(tableContainerRef, props.fillHeight);
+    const scrollLayout = useMemo(
+        () => resolveScrollLayout({
+            stickyHeader: props.stickyHeader ?? props.enableStickyHeaderOrFooter,
+            stickyFooter: props.stickyFooter,
+            enableVirtualization,
+            height: props.height,
+            minHeight: props.minHeight,
+            maxHeight: props.maxHeight,
+            fill,
+        }),
+        [props.stickyHeader, props.enableStickyHeaderOrFooter, props.stickyFooter, enableVirtualization, props.height, props.minHeight, props.maxHeight, fill],
+    );
+    const longList = enableVirtualization && rows.length > 0 && rows.length >= (props.virtualizationThreshold ?? 0);
+    const shouldVirtualize = longList && scrollLayout.bounded;
+    const virtualization: 'rows' | 'paint' | 'off' = shouldVirtualize ? 'rows' : longList ? 'paint' : 'off';
     const estimateRowHeight = props.estimatedRowHeight ?? props.estimateRowHeight ?? props.rowHeight
         ?? DENSITY_PRESETS[controlledDensity ?? ui.density]?.rowHeight ?? 52;
     const rowVirtualizer = useVirtualizer({
@@ -1320,6 +1346,31 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         onSelectionChangeRef.current?.(ui.selectionState);
     }, [onSelectionChangeRef, ui.selectionState]);
 
+    // `clearSelectionOnQueryChange` / `selectionResetKey`: a selection made under one search or
+    // filter must not stand under the next (a bulk action would reach rows no longer shown).
+    // Sorting, the page and a refresh are not part of the key, so they keep it.
+    const clearSelection = () => {
+        const sel = uiRef.current.selectionState;
+        if (sel.type === 'exclude' || sel.ids.length > 0) tableRef.current.deselectAll?.();
+    };
+    const queryKey = props.clearSelectionOnQueryChange
+        ? JSON.stringify([ui.globalFilter, ui.columnFilter.filters, ui.columnFilter.logic, (props.externalFilters ?? []).map((f) => f.id)])
+        : null;
+    const lastQueryKeyRef = useRef(queryKey);
+    useEffect(() => {
+        const prev = lastQueryKeyRef.current;
+        lastQueryKeyRef.current = queryKey;
+        if (prev !== null && queryKey !== null && prev !== queryKey) clearSelection();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [queryKey]);
+    const lastResetKeyRef = useRef(props.selectionResetKey);
+    useEffect(() => {
+        if (Object.is(lastResetKeyRef.current, props.selectionResetKey)) return;
+        lastResetKeyRef.current = props.selectionResetKey;
+        clearSelection();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [props.selectionResetKey]);
+
     // After every engine render (and after the install effect above), tell subscribers.
     useEffect(() => {
         listenersRef.current.forEach((listener) => listener());
@@ -1356,6 +1407,9 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             savedViews,
             activeViewId,
             viewsDirty,
+            scrollLayout,
+            virtualization,
+            gridWidth,
             layout: {
                 enabled: layoutSavingEnabled,
                 mode: layoutController.mode,

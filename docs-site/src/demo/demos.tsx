@@ -122,6 +122,47 @@ export function HeightFillDemo() {
     );
 }
 
+export function BackToTopDemo() {
+    // Scroll the rows down more than one screen: "Back to top" shows in the footer.
+    const data = useMemo(() => makeUsers(300), []);
+    return <DataTable columns={columns} data={data} height={320} enableVirtualization backToTop />;
+}
+
+export function GridWidthDemo() {
+    // Drag the box's corner: the toolbar drops its labels, then the grid becomes a list, then the
+    // footer drops "Rows per page". All by the grid's own width, not the window's.
+    const [width, setWidth] = useState<number | null>(null);
+    return (
+        <Box>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>Grid width: {width ?? '…'} px</Typography>
+            <Box sx={{ resize: 'horizontal', overflow: 'hidden', width: '100%', minWidth: 300, maxWidth: '100%', border: 1, borderColor: 'divider', borderStyle: 'dashed', borderRadius: 1, p: 1 }}>
+                <DataTable
+                    columns={columns}
+                    data={users}
+                    enableGlobalFilter
+                    enableColumnVisibility
+                    enableExport
+                    enableListView
+                    enablePagination
+                    initialState={page5}
+                    toolbarVariant="auto"
+                    toolbarTextMinWidth={720}
+                    listViewBelowWidth={560}
+                    footerCompactBelowWidth={440}
+                    onGridWidthChange={setWidth}
+                    renderListItem={({ row }) => (
+                        <Stack direction="row" sx={{ alignItems: 'center', gap: 1.5, width: '100%' }}>
+                            <Avatar sx={{ width: 28, height: 28, fontSize: 13, bgcolor: 'primary.main' }}>{row.name.charAt(0)}</Avatar>
+                            <Typography variant="body2" sx={{ flexGrow: 1 }} noWrap>{row.name}</Typography>
+                            <Chip size="small" label={row.role} />
+                        </Stack>
+                    )}
+                />
+            </Box>
+        </Box>
+    );
+}
+
 export function BasicDemo() {
     return <DataTable columns={columns} data={users} enableSorting enableColumnResizing enablePagination initialState={page5} />;
 }

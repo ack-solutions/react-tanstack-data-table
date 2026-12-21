@@ -9,7 +9,7 @@ sidebar_label: apiRef (imperative)
 # `apiRef` — imperative control
 
 Pass a ref to get an imperative handle for everything the grid can do — custom toolbars, external buttons,
-programmatic control. 129 methods in 20 namespaces.
+programmatic control. 131 methods in 20 namespaces.
 
 ```tsx
 import { useRef } from 'react';
@@ -231,6 +231,8 @@ Row grouping (`enableRowGrouping`, client data).
 | `isDirty` | `() => boolean` | The layout differs from the saved one. |
 | `getSavedLayout` | `() => DataTableLayout` | The saved layout (the original one when nothing is saved yet). |
 | `getSaveStatus` | `() => LayoutSaveStatus` | `idle` · `saving` · `saved` · `error`. |
+| `scrollToTop` | `() => void` | Scrolls back to the first row (the grid's own scroll, or the page / pane that scrolls it). |
+| `getGridWidth` | `() => number \| null` | The grid's own width in px (its box, not the window); `null` before it is mounted. |
 
 ### `views`
 

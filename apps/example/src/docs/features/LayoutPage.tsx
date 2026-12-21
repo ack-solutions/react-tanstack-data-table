@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { Box, Paper, Stack, Typography, Chip, Alert } from '@mui/material';
+import { useMemo, useState } from 'react';
+import { Box, Paper, Stack, Typography, Chip, Alert, FormControlLabel, Switch } from '@mui/material';
 import { DataTable } from '@ackplus/mui-tanstack-data-grid';
 import type { ColumnDef } from '@ackplus/mui-tanstack-data-grid';
 import { FeatureLayout } from './common/FeatureLayout';
@@ -38,6 +38,9 @@ export function LayoutPage() {
     const few = useMemo(() => makeRows(5), []);
     const many = useMemo(() => makeRows(60), []);
     const lots = useMemo(() => makeRows(200), []);
+    const long = useMemo(() => makeRows(500), []);
+    const [width, setWidth] = useState<number | null>(null);
+    const [archived, setArchived] = useState(false);
 
     return (
         <FeatureLayout
@@ -109,6 +112,72 @@ export function LayoutPage() {
 
 // …or a fixed pixel height
 <DataTable columns={columns} data={data} height={360} enablePagination />`}
+                    />
+                </Paper>
+
+                {/* 4. A long list: Back to top, virtualization, the grid's own width (2.5.0) */}
+                <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
+                    <Stack direction="row" alignItems="center" spacing={1} sx={{ mb: 1 }}>
+                        <Typography variant="h6" sx={{ fontWeight: 700 }}>A long list</Typography>
+                        <Chip label="2.5.0" size="small" color="primary" variant="outlined" />
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                        500 rows, virtualized. Scroll down: <strong>Back to top</strong> shows in the footer. Drag the box&apos;s
+                        corner: the toolbar drops its labels, then the rows become a list, then the footer drops
+                        &quot;Rows per page&quot;, all by the grid&apos;s own width ({width ?? '…'} px). Searching, filtering or
+                        switching &quot;Archived&quot; clears the selection.
+                    </Typography>
+                    <Box id="demo-long" sx={{ resize: 'horizontal', overflow: 'hidden', width: '100%', minWidth: 320, maxWidth: '100%', border: 1, borderColor: 'divider', borderStyle: 'dashed', borderRadius: 1, p: 1, mb: 2 }}>
+                        <DataTable<Row>
+                            columns={COLUMNS}
+                            data={archived ? long.filter((r) => r.id % 5 === 0) : long}
+                            height={420}
+                            enableVirtualization
+                            virtualizationThreshold={50}
+                            backToTop
+                            enableGlobalFilter
+                            enableColumnFilter
+                            enableColumnVisibility
+                            enableExport
+                            enableListView
+                            enableRowSelection
+                            enableBulkActions
+                            enablePagination
+                            rowsPerPageOptions={[100, 500]}
+                            initialState={{ pagination: { pageIndex: 0, pageSize: 500 } }}
+                            toolbarVariant="auto"
+                            toolbarTextMinWidth={800}
+                            listViewBelowWidth={600}
+                            footerCompactBelowWidth={480}
+                            onGridWidthChange={setWidth}
+                            clearSelectionOnQueryChange
+                            selectionResetKey={archived}
+                            extraFilter={<FormControlLabel control={<Switch size="small" checked={archived} onChange={(e) => setArchived(e.target.checked)} />} label="Archived" />}
+                            renderListItem={({ row }) => (
+                                <Stack direction="row" spacing={1.5} alignItems="center" sx={{ width: '100%' }}>
+                                    <Typography variant="body2" sx={{ fontWeight: 600, flexGrow: 1 }} noWrap>{row.name}</Typography>
+                                    <Typography variant="body2" color="text.secondary" noWrap>{row.city}</Typography>
+                                    <Chip size="small" label={row.role} />
+                                </Stack>
+                            )}
+                        />
+                    </Box>
+                    <CodeBlock
+                        language="tsx"
+                        code={`<DataTable
+  columns={columns}
+  data={rows}
+  enableVirtualization
+  virtualizationThreshold={50}   // short pages are drawn whole
+  fillHeight={{ bottomOffset: 24 }} // reach the bottom of the window (here: height={420})
+  backToTop
+  toolbarVariant="auto"          // labels from toolbarTextMinWidth (950 by default)
+  listViewBelowWidth={600}
+  footerCompactBelowWidth={480}
+  clearSelectionOnQueryChange
+  selectionResetKey={archived}
+  renderListItem={…}
+/>`}
                     />
                 </Paper>
             </Stack>

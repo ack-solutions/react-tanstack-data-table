@@ -104,6 +104,20 @@ server data; copy all by routing through a server export instead.
 `{ ids, type: 'include' \| 'exclude' }`. In `exclude` mode (after *select all* in `selectMode="all"`),
 `ids` are the **deselected** rows — so the payload stays tiny even for millions of rows.
 
+## Clear the selection when the rows change meaning
+
+A selection made under one search or filter should not stand under the next: a bulk action would reach
+rows the user no longer sees, especially after "select all matching". `clearSelectionOnQueryChange` clears
+it when the quick search, a column filter or `externalFilters` changes. Sorting, turning a page and
+refreshing keep it (in server mode a page change keeps a cross-page selection).
+
+For the app's own switches (a tab, "Show deleted"), pass `selectionResetKey`: the selection is cleared
+whenever its value changes. `onSelectionChange` fires once with the empty selection either way.
+
+```tsx
+<DataTable enableRowSelection clearSelectionOnQueryChange selectionResetKey={`${tab}:${showDeleted}`} … />
+```
+
 ## Select all matching rows, from page mode
 
 With `enableSelectAllMatching`, ticking the whole page when the filters leave more rows makes the bulk bar

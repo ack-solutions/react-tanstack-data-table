@@ -40,6 +40,7 @@ export const ExportFeatherIcon: FeatherIcon = (p) => <Feather d="M8 17l4 4 4-4 M
 export const RefreshFeatherIcon: FeatherIcon = (p) => <Feather d="M23 4v6h-6 M1 20v-6h6 M3.51 9a9 9 0 0 1 14.85-3.36L23 10 M1 14l4.64 4.36A9 9 0 0 0 20.49 15" {...p} />;
 export const ResetFeatherIcon: FeatherIcon = (p) => <Feather d="M23 4v6h-6 M20.49 15a9 9 0 1 1-2.12-9.36L23 10" {...p} />;
 export const SortAscFeatherIcon: FeatherIcon = (p) => <Feather d="M12 19V5 M5 12l7-7 7 7" {...p} />;
+export const ChevronUpFeatherIcon: FeatherIcon = (p) => <Feather d="M18 15l-6-6-6 6" {...p} />;
 export const SortDescFeatherIcon: FeatherIcon = (p) => <Feather d="M12 5v14 M19 12l-7 7-7-7" {...p} />;
 export const EyeFeatherIcon: FeatherIcon = (p) => <Feather d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z" {...p} />;
 export const EyeOffFeatherIcon: FeatherIcon = (p) => <Feather d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24 M1 1l22 22" {...p} />;

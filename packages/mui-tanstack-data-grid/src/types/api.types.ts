@@ -381,6 +381,10 @@ export interface DataTableApi<T extends Record<string, any> = any> {
         getSavedLayout: () => DataTableLayout;
         /** `idle` · `saving` · `saved` · `error`. */
         getSaveStatus: () => LayoutSaveStatus;
+        /** Scrolls back to the first row (the grid's own scroll, or the page / pane that scrolls it). */
+        scrollToTop: () => void;
+        /** The grid's own width in px (its box, not the window); `null` before it is mounted. */
+        getGridWidth: () => number | null;
     };
 
     /** Saved/named views — capture the current layout as a named preset and switch between them. */

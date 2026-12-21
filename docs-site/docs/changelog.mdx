@@ -16,7 +16,48 @@ format: each release groups changes as **Added** (new features), **Changed** (be
 
 ---
 
-## [2.4.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.4.0) — unreleased
+## [2.5.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.5.0) — 2026-12-21
+
+Five optional features for long lists that apps used to build around the grid
+([#31](https://github.com/ack-solutions/react-tanstack-data-table/issues/31)). Each is off by default: a grid
+that does not set the new prop renders and behaves as in 2.4.0.
+
+### Added
+
+- **Back to top** (`backToTop`). Once the rows are scrolled more than one screen (or `threshold` px), the
+  footer shows "Back to top"; it scrolls back to the first row (smoothly, also with virtualized rows; at
+  once if the user prefers reduced motion) and moves focus there. Works when the grid scrolls its own rows
+  and when the page or a pane scrolls the grid (the footer then stays at the bottom of what is in sight),
+  with or without virtualization. Also `api.layout.scrollToTop()`. Locale key
+  `backToTop`, slots `backToTop` and `backToTopIcon`, `slotProps.backToTop`.
+- **Fill the window** (`fillHeight`, `{ minHeight = 360, bottomOffset = 0 }`). The grid reaches the bottom
+  of the window, so only its rows scroll; it follows a window resize and anything above it that changes
+  height. Inside a box that scrolls by itself it does nothing. New type `DataTableFillHeight`.
+- **Long lists where the page scrolls the grid.** With `enableVirtualization` and no box of its own to
+  scroll (`maxHeight="none"`, or `fillHeight` inside a pane) every row and list item is drawn with
+  `content-visibility: auto`, so the browser skips painting those out of sight. With its own scroll the
+  2.4.0 virtualizer is unchanged. New `virtualizationThreshold`: under it nothing is virtualized.
+  `maxHeight="none"` asks for no height cap.
+- **Follow the grid's own width**: `toolbarVariant="auto"` with `toolbarTextMinWidth` (default 950),
+  `listViewBelowWidth` (the user's toggle and a controlled `listView` still win), `footerCompactBelowWidth`
+  (no "Rows per page"), `onGridWidthChange` and `api.layout.getGridWidth()`. One shared measurement,
+  taken before the first paint.
+- **Clear the selection when the rows change meaning**: `clearSelectionOnQueryChange` (search, column
+  filters, `externalFilters`; not sorting, the page or a refresh) and `selectionResetKey`.
+  `onSelectionChange` fires once.
+- **The column menu's Filter under your own filter control** (`columnMenuFilter="always"`,
+  [#26](https://github.com/ack-solutions/react-tanstack-data-table/issues/26)): the item stays with a
+  `slots.columnFilterControl` and sends `engine.signals.filterPanelRequest`.
+
+### Docs
+
+- Layout: window fill, no cap, Back to top, following the grid's width. Virtualization: when the page
+  scrolls the grid, `virtualizationThreshold`. Toolbar, list view, pagination, selection and column menu
+  pages for the matching props. The 2.2.0–2.4.0 entries now carry their release dates.
+
+---
+
+## [2.4.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.4.0) — 2026-12-20
 
 ### Added
 
@@ -40,7 +81,7 @@ format: each release groups changes as **Added** (new features), **Changed** (be
 
 ---
 
-## [2.3.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.3.0) — unreleased
+## [2.3.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.3.0) — 2026-12-18
 
 ### Added
 
@@ -55,7 +96,7 @@ format: each release groups changes as **Added** (new features), **Changed** (be
 
 ---
 
-## [2.2.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.2.0) — unreleased
+## [2.2.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.2.0) — 2026-12-18
 
 ### Added
 

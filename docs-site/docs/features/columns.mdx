@@ -232,4 +232,22 @@ The ⋮ beside each heading takes about 30px of every column even while it is hi
 on hover or focus (and while its menu is open or its column is filtered). A column can then be as narrow
 as its title and sort arrow.
 
+### The menu's Filter under your own filter control (`columnMenuFilter`)
+
+The column menu offers **Filter** while the built-in filter control is shown. A `slots.columnFilterControl`
+hides it, since a replacement may not open a panel. If yours does, pass `columnMenuFilter="always"`: the
+item stays and calls `api.filtering.openColumnFilter(columnId)`, which your control reads from
+`engine.signals.filterPanelRequest` (`{ columnId, nonce }`; a new nonce for each request) to open its
+panel with a condition on that column.
+
+```tsx
+function MyFilters({ engine }) {
+  const request = engine.signals.filterPanelRequest;
+  useEffect(() => { if (request) openMyPanel({ column: request.columnId }); }, [request]);
+  return <Button onClick={() => openMyPanel()}>Filters</Button>;
+}
+
+<DataTable enableColumnFilter columnMenuFilter="always" slots={{ columnFilterControl: MyFilters }} />
+```
+
 Reset in the Columns panel puts back the visibility, the order, the pins and the widths.

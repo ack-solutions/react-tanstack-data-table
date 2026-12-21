@@ -12,6 +12,7 @@ export const DEFAULT_LOCALE_TEXT: DataTableLocaleText = {
     toolbarRefresh: 'Refresh data',
     toolbarReset: 'Reset layout',
     toolbarMore: 'More',
+    backToTop: 'Back to top',
     toolbarListView: 'List view',
     toolbarGridView: 'Grid view',
     toolbarViews: 'Views',

@@ -15,6 +15,8 @@ export interface DataTableLocaleText {
     toolbarRefresh: string;
     toolbarReset: string;
     toolbarMore: string;
+    /** The footer's Back to top button (`backToTop`). */
+    backToTop: string;
     toolbarViews: string;
     toolbarListView: string;
     toolbarGridView: string;

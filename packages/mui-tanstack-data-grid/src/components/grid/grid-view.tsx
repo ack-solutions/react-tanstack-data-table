@@ -20,7 +20,7 @@ import type { DataTableProps } from '../../types/data-table.types';
 import type { UseDataTableResult } from '../../core/use-data-table';
 import { GridRoot, GridScroller, GridGrid, GridHeader, GridHeaderRow, GridHeaderCell, GridBody, GridRow, GridCell, GridCellContent, GridListItem, GridDetailPanel, GridFooter, GridFooterRow, GridOverlay, GridErrorOverlay, GridLoadingOverlay, GridPinnedTopBand, GridPinnedBottomBand } from './styled';
 import { resolveSlotProps, mergeSx, joinClassNames } from './slot-utils';
-import { resolveScrollLayout } from './scroll-layout';
+import { GridBackToTop, backToTop as goBackToTop, useBackToTopVisible } from './back-to-top';
 import { useKeyboardNav, type FocusedCell } from './use-keyboard-nav';
 import { EditCell } from './edit-cell';
 import { ColumnMenu } from './column-menu';
@@ -52,22 +52,16 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     const {
         engine,
         enableColumnResizing = false,
-        enableVirtualization = false,
         enablePagination = false,
         rowsPerPageOptions = [5, 10, 25, 50, 100],
         enableClipboardCopy = false,
         enableAggregation = false,
         serverTotals,
         enableSelectAllMatching = false,
-        stickyHeader,
-        stickyFooter,
-        enableStickyHeaderOrFooter,
         hover = true,
         striped = false,
         fitToScreen = true,
-        maxHeight,
-        height,
-        minHeight,
+        backToTop,
         onRowClick,
         selectOnRowClick,
         enableRowSelection,
@@ -82,6 +76,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         enableColumnVisibility,
         enableColumnMenu = true,
         columnMenuOverlay = false,
+        columnMenuFilter = 'auto',
         enableColumnPinning,
         enableExport,
         enableDensitySelector,
@@ -106,6 +101,9 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         renderListItem,
         rowHeight,
         toolbarVariant,
+        toolbarTextMinWidth = 950,
+        listViewBelowWidth,
+        footerCompactBelowWidth,
         toolbarOverflow,
         searchDebounceMs,
         searchVariant,
@@ -186,10 +184,17 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     const ariaRowStart = isTree ? 0 : enablePagination ? state.pagination.pageIndex * state.pagination.pageSize : 0;
     const [draggingId, setDraggingId] = useState<string | null>(null);
     const [dragOverId, setDragOverId] = useState<string | null>(null);
+    // The grid's own width, measured by the engine while a width prop needs it. It is measured
+    // before the first paint; until then (and on the server) nothing switches, so the server's
+    // HTML and the first client render agree.
+    const gridWidth = derived.gridWidth;
+    const below = (limit: number | undefined) => limit != null && gridWidth != null && gridWidth < limit;
+    const resolvedToolbarVariant = toolbarVariant === 'auto' ? (below(toolbarTextMinWidth) ? 'icon' : 'text') : toolbarVariant;
+    const footerCompact = below(footerCompactBelowWidth);
     // List view: controlled via `listView`/`onListViewChange`, else an internal (toolbar-toggled)
-    // state. Only actually renders as a list when `renderListItem` is provided.
-    const [internalListView, setInternalListView] = useState(!!listView);
-    const listViewActive = !!renderListItem && (listView ?? internalListView);
+    // state, else `listViewBelowWidth`. Only renders as a list when `renderListItem` is provided.
+    const [internalListView, setInternalListView] = useState<boolean | undefined>(listView);
+    const listViewActive = !!renderListItem && (listView ?? internalListView ?? below(listViewBelowWidth));
     const setListViewMode = useCallback((next: boolean) => {
         onListViewChange?.(next);
         if (listView === undefined) setInternalListView(next);
@@ -209,7 +214,14 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     const topCount = topRows.length;
     const allRenderedRows = topRows.length || bottomRows.length ? [...topRows, ...rows, ...bottomRows] : rows;
     const rowVirtualizer = actions.renderRowModel.rowVirtualizer;
-    const isVirtual = enableVirtualization && rows.length > 0;
+    // 'rows': the virtualizer draws what is in sight; 'paint': every row drawn, painting skipped
+    // out of sight (the page or a pane scrolls the grid); 'off'.
+    const isVirtual = derived.virtualization === 'rows';
+    const paintRows = derived.virtualization === 'paint';
+    const backToTopVisible = useBackToTopVisible(refs.tableContainerRef, backToTop);
+    // Where the page (or a pane) scrolls the grid, the footer would sit after the last row; with
+    // `backToTop` it stays at the bottom of what is in sight instead, so the button is reachable.
+    const stickyFooterToView = !!backToTop && !derived.scrollLayout.bounded;
 
     // Publish column widths as CSS variables (recomputed only when sizing changes).
     // Var names use a CSS-safe id (dots → `_`) so nested accessorKey columns
@@ -478,15 +490,8 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         onActivate: handleCellActivate,
     });
 
-    const { rootStyle, scrollerStyle } = resolveScrollLayout({
-        // `enableStickyHeaderOrFooter` is the deprecated alias for `stickyHeader`.
-        stickyHeader: stickyHeader ?? enableStickyHeaderOrFooter,
-        stickyFooter,
-        enableVirtualization,
-        height,
-        minHeight,
-        maxHeight,
-    });
+    // The height model is worked out by the engine (it also decides whether to virtualize).
+    const { rootStyle, scrollerStyle } = derived.scrollLayout;
     const emptyText = noRowsMessage ?? emptyMessage ?? locale.noRows;
 
     const renderHeader = () => {
@@ -629,7 +634,8 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                                     // Gate the panel-opening items on the BUILT-IN control being mounted
                                     // (a custom slot replaces it and won't subscribe to the open signal),
                                     // so they're never dead actions.
-                                    enableColumnFilter={enableColumnFilter && !slots?.columnFilterControl}
+                                    // `columnMenuFilter="always"`: the custom control says it opens a panel on request.
+                                    enableColumnFilter={enableColumnFilter && (columnMenuFilter === 'always' || !slots?.columnFilterControl)}
                                     enableColumnsPanel={(enableColumnVisibility || enableColumnPinning || enableColumnReordering) && !slots?.columnVisibilityControl}
                                     enableRowGrouping={derived.rowGroupingActive}
                                     icon={slots?.columnMenuIcon}
@@ -1052,6 +1058,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
             data-header-variant={variants.header}
             data-selection-variant={variants.selection}
             data-bulkbar-variant={variants.bulkBar}
+            data-sticky-footer={stickyFooterToView ? '' : undefined}
             data-scrolled-start={scrollEdges.start && trackScrollEdges ? '' : undefined}
             data-scrolled-end={scrollEdges.end && trackScrollEdges ? '' : undefined}
             {...rootSlotProps.rest}
@@ -1082,7 +1089,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                     enableListView={enableListView}
                     listView={listViewActive}
                     onToggleListView={setListViewMode}
-                    toolbarVariant={toolbarVariant}
+                    toolbarVariant={resolvedToolbarVariant}
                     toolbarOverflow={toolbarOverflow}
                     searchDebounceMs={searchDebounceMs}
                     searchVariant={searchVariant}
@@ -1165,7 +1172,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                             {renderPinnedBand(topRows, 0)}
                         </GridPinnedTopBand>
                     ) : null}
-                    <BodySlot {...bodySlotProps.rest} role="rowgroup" className={bodySlotProps.className} style={bodySlotProps.style} sx={bodySlotProps.sx}>{renderBody()}</BodySlot>
+                    <BodySlot {...bodySlotProps.rest} role="rowgroup" data-paint-rows={paintRows ? '' : undefined} className={bodySlotProps.className} style={bodySlotProps.style} sx={bodySlotProps.sx}>{renderBody()}</BodySlot>
                     {!listViewActive && !loading && bottomRows.length ? (
                         // Parks above the aggregation footer (when present), else at the viewport bottom.
                         <GridPinnedBottomBand role="rowgroup" style={{ bottom: showAggregation ? 'var(--dt-row-height)' : 0 }}>
@@ -1179,7 +1186,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                 </GridTrackSlot>
             </ScrollerSlot>
 
-            {enablePagination || footerFilter ? (
+            {enablePagination || footerFilter || backToTopVisible ? (
                 <GridFooterSection
                     FooterSlot={FooterSlot}
                     footerSlotProps={footerSlotProps}
@@ -1192,6 +1199,17 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                     locale={locale}
                     slots={slots}
                     slotProps={slotProps}
+                    compact={footerCompact}
+                    sticky={stickyFooterToView}
+                    trailing={backToTopVisible ? (
+                        <GridBackToTop
+                            onClick={() => goBackToTop(refs.tableContainerRef.current)}
+                            label={locale.backToTop}
+                            Icon={slots?.backToTopIcon}
+                            Slot={slots?.backToTop}
+                            slotProps={slotProps?.backToTop}
+                        />
+                    ) : null}
                 />
             ) : null}
         </RootSlot>

@@ -45,6 +45,10 @@ views, list-view toggle). The filter's active-count badge and the saved-views "u
 both variants. All controls share one internal `ToolbarButton` (a standard MUI `IconButton` / `Button`), so
 `slots.<control>` / `slotProps.<control>` overrides behave identically in either variant.
 
+`toolbarVariant="auto"` picks by the **grid's own width**: labels while it is at least
+`toolbarTextMinWidth` wide (default `950`), icons with tooltips below. See
+[Follow the grid's own width](/features/layout#follow-the-grids-own-width).
+
 ## A narrow toolbar (`toolbarOverflow`)
 
 On a narrow grid, put the built-in controls under one More (⋮) menu and keep only those you name.

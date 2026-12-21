@@ -27,6 +27,8 @@ export interface DataTableSlots {
     detailPanel?: ComponentType<any>;
     footer?: ComponentType<any>;
     pagination?: ComponentType<any>;
+    /** The footer's Back to top button (`backToTop`); receives `{ onClick, label, Icon }`. */
+    backToTop?: ComponentType<any>;
 
     // ── Overlays ──────────────────────────────────────────────
     loadingOverlay?: ComponentType<any>;
@@ -81,6 +83,7 @@ export interface DataTableSlots {
     refreshIcon?: ComponentType<any>; // refresh button
     resetIcon?: ComponentType<any>; // reset button
     toolbarMoreIcon?: ComponentType<any>; // the toolbar's More menu (toolbarOverflow)
+    backToTopIcon?: ComponentType<any>; // the footer's Back to top button (backToTop)
     expandIcon?: ComponentType<any>; // collapsed row (expand)
     collapseIcon?: ComponentType<any>; // expanded row (collapse)
     moreActionsIcon?: ComponentType<any>; // row-actions overflow menu (defaults to ⋮)

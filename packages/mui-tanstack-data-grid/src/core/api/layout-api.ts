@@ -2,6 +2,7 @@
  * `apiRef` — layout + views: reset / save / restore the layout, and saved named views.
  * Moved out of useDataTable unchanged; it reads the engine through `ctx`.
  */
+import { scrollGridToTop } from '../../utils/grid-scroll';
 import type { ResetLayoutAction } from '../../types/api.types';
 import { DEFAULT_RESET_ACTIONS } from '../../types/api.types';
 import type { SavedView, ViewBody } from '../../types/views.types';
@@ -12,7 +13,7 @@ import type { DataTableApi } from '../../types/api.types';
 import type { EngineApiContext } from './context';
 
 export function installLayoutApi<T extends Record<string, any>>(api: DataTableApi<T>, ctx: EngineApiContext<T>): void {
-    const { activeViewIdRef, controlledDensity, dispatch, layoutControllerRef, enablePagination, initialDensity, initialRowPinning, initialStateConfig, onActiveViewChangeRef, onColumnOrderChangeRef, onColumnPinningChangeRef, onColumnSizingChangeRef, onColumnVisibilityChangeRef, onRowPinningChangeRef, onRowGroupingChangeRef, onSortingChangeRef, onViewsChangeRef, resetAllAndReload, savedViewsRef, setViewsFile, tableRef, uiRef, viewsControlledRef } = ctx;
+    const { activeViewIdRef, controlledDensity, dispatch, layoutControllerRef, enablePagination, initialDensity, initialRowPinning, initialStateConfig, onActiveViewChangeRef, onColumnOrderChangeRef, onColumnPinningChangeRef, onColumnSizingChangeRef, onColumnVisibilityChangeRef, onRowPinningChangeRef, onRowGroupingChangeRef, onSortingChangeRef, onViewsChangeRef, resetAllAndReload, savedViewsRef, setViewsFile, tableContainerRef, tableRef, uiRef, viewsControlledRef } = ctx;
     // Density is captured only when the engine owns it (omit when controlled — the
     // engine can't restore a controlled density prop, so a view must not claim to).
     // The table state plus the pivot, which lives in the grid's own state (TanStack has no pivot).
@@ -100,6 +101,8 @@ export function installLayoutApi<T extends Record<string, any>>(api: DataTableAp
         isDirty: () => !!layoutControllerRef.current?.dirty,
         getSavedLayout: () => layoutControllerRef.current!.baseline,
         getSaveStatus: () => layoutControllerRef.current?.status ?? 'idle',
+        scrollToTop: () => scrollGridToTop(tableContainerRef.current),
+        getGridWidth: () => tableContainerRef.current?.clientWidth ?? null,
     };
 
     // Saved/named views — thin wrapper over api.layout (capture/restore the full

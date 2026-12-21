@@ -68,6 +68,7 @@ See [Sorting](/features/sorting) · [Filtering](/features/filtering) · [Quick F
 | `enablePagination` | `boolean` | `false` | Show the footer pager. Off = render every row (pair with [virtualization](/features/virtualization) for big data). |
 | `paginationMode` | `'client' \| 'server'` | `'client'` | `'server'` requests one page at a time via `onFetchData` — needs `rowCount`. |
 | `rowsPerPageOptions` | `number[]` | `[5,10,25,50,100]` | Page-size choices; `[]` hides the selector. |
+| `footerCompactBelowWidth` | `number` | — | Below this grid width the footer drops "Rows per page" ([guide](/features/pagination#page-size-options)). |
 
 ## Selection
 
@@ -84,6 +85,8 @@ See [Selection](/features/selection).
 | `renderBulkActions` | `(selection) => ReactNode` | — | Your actions for the bulk bar (Delete, Assign…). `selection` carries include/exclude ids. |
 | `enableClipboardCopy` | `boolean` | `false` | Add a **Copy** action to the bulk bar (TSV to clipboard). |
 | `onSelectionChange` | `(selection) => void` | — | React to selection (enable a button, show a banner). |
+| `clearSelectionOnQueryChange` | `boolean` | `false` | Clear the selection when the search, a column filter or `externalFilters` changes ([guide](/features/selection#clear-the-selection-when-the-rows-change-meaning)). |
+| `selectionResetKey` | `unknown` | — | Clear the selection whenever this value changes (the app's tab, "Show deleted"). |
 
 ## Columns
 
@@ -99,6 +102,7 @@ See [Columns](/features/columns) · [Column pinning](/features/pinning) · [Cell
 | `variants` | `DataTableVariants` | `{ header: 'subtle', selection: 'tint', bulkBar: 'soft' }` | Section looks; merged key by key over the theme's ([guide](/theming#section-variants)). |
 | `enableColumnVisibility` | `boolean` | `true` | Show/hide checkboxes in the toolbar columns panel. |
 | `enableColumnMenu` | `boolean` | `true` | Per-column header **⋮** menu (sort, hide, autosize). Opt one column out with `columnDef.disableColumnMenu`. |
+| `columnMenuFilter` | `'auto' \| 'always'` | `'auto'` | `'always'` keeps the menu's Filter under a `slots.columnFilterControl` ([guide](/features/columns#the-menus-filter-under-your-own-filter-control-columnmenufilter)). |
 | `onColumnOrderChange` / `onColumnPinningChange` / `onColumnVisibilityChange` / `onColumnSizingChange` | `(state) => void` | — | Observe each column-layout change — see [Events](/resources/events). |
 
 ## Grouping, totals & pivoting
@@ -124,10 +128,13 @@ See [Row grouping](/features/row-grouping) · [Aggregation](/features/aggregatio
 | `fitToScreen` | `boolean` | `true` | Stretch columns to fill width. |
 | `stickyHeader` | `boolean` | — | Pin the header; on its own it bounds the body at `maxHeight` (see [Height & scrolling](#height--scrolling)). |
 | `stickyFooter` | `boolean` | — | Pin the pagination footer; like `stickyHeader`, it bounds the body. |
-| `maxHeight` | `string \| number` | `480`¹ | Cap the scroll viewport; **active on its own**. ¹Default applied only in a bounded mode. |
+| `maxHeight` | `string \| number` | `480`¹ | Cap the scroll viewport; **active on its own**; `'none'` = no cap. ¹Default applied only in a bounded mode. |
 | `height` | `string \| number` | — | Fix the grid height (`'100%'` fills a sized parent); the body scrolls to fill. |
 | `minHeight` | `string \| number` | — | Optional floor so a near-empty grid doesn't collapse. |
-| `enableVirtualization` | `boolean` | `false` | Render only visible rows. |
+| `fillHeight` | `boolean \| { minHeight?, bottomOffset? }` | — | Reach the bottom of the window so only the rows scroll ([guide](/features/layout#fill-the-window--fillheight)). |
+| `backToTop` | `boolean \| { threshold? }` | — | "Back to top" in the footer once scrolled ([guide](/features/layout#back-to-top--backtotop)). |
+| `enableVirtualization` | `boolean` | `false` | Render only visible rows (or skip painting them where the page scrolls the grid). |
+| `virtualizationThreshold` | `number` | `0` | Under this many rows nothing is virtualized. |
 | `estimatedRowHeight` | `number` | `52` | Virtualizer row-height estimate. |
 | `getRowClassName` | `({ row, index }) => string` | — | Conditional row class. |
 | `getCellClassName` | `({ row, columnId, value }) => string` | — | Conditional cell class. |
@@ -136,7 +143,9 @@ See [Row grouping](/features/row-grouping) · [Aggregation](/features/aggregatio
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `toolbarVariant` | `'icon' \| 'text'` | `'icon'` | Icon-only (tooltip) or icon **+** label buttons ([guide](/features/toolbar#icon-only-vs-labelled-toolbarvariant)). |
+| `toolbarVariant` | `'icon' \| 'text' \| 'auto'` | `'icon'` | Icon-only (tooltip) or icon **+** label buttons; `'auto'` by the grid's width ([guide](/features/toolbar#icon-only-vs-labelled-toolbarvariant)). |
+| `toolbarTextMinWidth` | `number` | `950` | With `toolbarVariant="auto"`: labels from this grid width. |
+| `onGridWidthChange` | `(width) => void` | — | The grid's own width changed ([guide](/features/layout#follow-the-grids-own-width)). |
 | `searchDebounceMs` | `number` | `200` | Local data: wait after the last key before the quick search filters (`0` = every key). Server mode ignores it ([guide](/features/toolbar#controls)). |
 | `searchVariant` | `'field' \| 'collapsed'` | `'field'` | A visible search field, or the 2.0 search icon that expands ([guide](/features/toolbar#controls)). |
 | `enableDensitySelector` | `boolean` | `false` | Density menu. |
@@ -146,6 +155,7 @@ See [Row grouping](/features/row-grouping) · [Aggregation](/features/aggregatio
 | `enableRefresh` | `boolean` | `false` | "Refresh data" button — re-fetches data (`onFetchData` in server mode). |
 | `enableListView` | `boolean` | `false` | Grid ⇄ list [view toggle](/features/list-view). |
 | `listView` / `onListViewChange` | `boolean` / `(next) => void` | — | Controlled list-view mode. |
+| `listViewBelowWidth` | `number` | — | List view while the grid is narrower than this. |
 | `renderListItem` | `(params) => ReactNode` | — | Render a row as a full-width [list item](/features/list-view). |
 | `rowHeight` | `number` | — | Fixed row height in px (overrides density; sets `--dt-row-height` inline, so only `slotProps.root.style` overrides it). |
 | `extraFilter` | `ReactNode` | — | Custom toolbar content (right side by default). |
@@ -233,7 +243,8 @@ through its own key instead, e.g. `slotProps.refreshButton`.
 
 The grid is a flex column — header pinned to the top, footer to the bottom, body scrolling between.
 Three height modes: **auto** (default, grows to content), **`maxHeight`** (caps and scrolls), and
-**`height`** (fixed, or `"100%"` to fill a sized parent). A bounded height is all the body needs to
+**`height`** (fixed, or `"100%"` to fill a sized parent); `fillHeight` measures the height to the bottom
+of the window. A bounded height is all the body needs to
 scroll — **`minHeight` is not required**.
 
 See **[Height & scrolling](/features/layout)** for the full guide with a live demo of each mode.

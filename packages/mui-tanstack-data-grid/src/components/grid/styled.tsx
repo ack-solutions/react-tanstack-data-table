@@ -122,6 +122,16 @@ export const GridRoot = styled('div', { name: 'MuiTanstackDataGrid', slot: 'Root
                     : {}),
         },
         '*:where(&[data-density="compact"])': resolveDensityTokens(theme, 'compact'),
+        // `enableVirtualization` where the page (or a pane) scrolls the grid: every row is drawn
+        // and the browser skips painting the ones out of sight. `auto` remembers a row's real
+        // height once drawn; until then the density's row height stands in.
+        // `backToTop` where the page scrolls the grid: the footer is sticky to that scroll, which
+        // `overflow: hidden` would stop; `clip` clips the same (round corners) without blocking it.
+        '&[data-sticky-footer]': { overflow: 'clip' },
+        '& [data-paint-rows] > [role="row"]': {
+            contentVisibility: 'auto',
+            containIntrinsicHeight: 'auto var(--dt-row-height)',
+        },
         '*:where(&[data-density="comfortable"])': resolveDensityTokens(theme, 'comfortable'),
         // Section variants (`variants` prop → data-*-variant attributes). Tokens only, so slots
         // keep working with every variant and any token override still wins. `subtle` header,
