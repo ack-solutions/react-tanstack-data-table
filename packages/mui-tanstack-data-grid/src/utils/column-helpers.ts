@@ -1,3 +1,4 @@
+import type { ColumnFilterRule, ColumnFilterState } from '../types/filter.types';
 import type { ColumnDef, ColumnOf } from '../types/tanstack.types';
 import dayjs from 'dayjs';
 
@@ -121,6 +122,30 @@ export function withIdsDeep<T extends Record<string, any>>(cols: ColumnDef<T, an
         id: c.id ?? (c as any).accessorKey ?? `col_${i}`,
         ...(Array.isArray((c as any).columns) && { columns: withIdsDeep((c as any).columns) }),
     }));
+}
+
+/** Every leaf column's `type` by column id (`'text'` when it has none). */
+export function columnTypesById<T extends Record<string, any>>(cols: ColumnDef<T, any>[]): Map<string, string> {
+    const types = new Map<string, string>();
+    const walk = (list: any[]) => list.forEach((c) => (Array.isArray(c.columns) ? walk(c.columns) : types.set(c.id, c.type ?? 'text')));
+    walk(withIdsDeep(cols));
+    return types;
+}
+
+/**
+ * Fill `columnType` in the rules that have none, from the column definitions. Returns the same
+ * object when there is nothing to fill, so the state doesn't change for it.
+ */
+export function withFilterColumnTypes(state: ColumnFilterState, types: Map<string, string>): ColumnFilterState {
+    const fill = (rules: ColumnFilterRule[] | undefined) => {
+        if (!rules?.some((r) => !r.columnType && types.has(r.columnId))) return rules;
+        return rules.map((r) => (!r.columnType && types.has(r.columnId) ? { ...r, columnType: types.get(r.columnId) } : r));
+    };
+    const filters = fill(state?.filters);
+    const pendingFilters = fill(state?.pendingFilters);
+    return filters === state?.filters && pendingFilters === state?.pendingFilters
+        ? state
+        : { ...state, filters: filters!, pendingFilters: pendingFilters! };
 }
 
 /**

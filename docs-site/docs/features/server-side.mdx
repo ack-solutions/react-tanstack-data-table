@@ -3,6 +3,9 @@ title: Server-side data
 sidebar_label: Server-side
 ---
 
+import LiveDemo from '@site/src/demo/LiveDemo';
+import { KeepRowsDemo } from '@site/src/demo/demos';
+
 # Server-side data
 
 For large datasets, let your backend handle sorting, filtering, and pagination — the grid sends the
@@ -74,7 +77,7 @@ interface TableFilters {
       columnId: string;           // which column
       operator: string;           // 'contains' | 'equals' | 'greaterThan' | 'in' | … (per column type)
       value: any;
-      columnType?: string;        // 'text' | 'number' | 'date' | 'select' | …
+      columnType?: string;        // the column's `type`, filled in by the grid ('text' when it has none)
     }[];
     logic: 'AND' | 'OR';          // how the rules combine
   };
@@ -153,6 +156,22 @@ function UsersTable() {
 fields documented above. The grid renders your `data` as-is and keeps the pager honest via `rowCount`.
 
 > Use `loading` to show the grid's skeletons while your own request is in flight.
+
+### Keep the rows while loading (`keepRowsWhileLoading`)
+
+By default `loading` replaces the rows with skeletons, so sorting or paging makes the table blink. With
+`keepRowsWhileLoading` the old rows stay, faded, with a thin moving line under the headings, until the new
+ones arrive; nothing changes height. It follows both `loading` and the grid's own `onFetchData` reads. When
+there are no rows yet, the skeletons show.
+
+<LiveDemo>{() => <KeepRowsDemo />}</LiveDemo>
+
+```tsx
+<DataTable keepRowsWhileLoading dataMode="server" onFetchData={fetchUsers} columns={columns} />
+```
+
+Restyle it with the tokens `--dt-refresh-color` and `--dt-refresh-opacity`, or `styleOverrides.refreshIndicator`.
+With "reduce motion" on, the line stands still.
 
 ---
 

@@ -22,6 +22,8 @@ import { getColumnType, makeTypeCellFormatter } from '../../utils/column-helpers
 import { FilterValueInput } from '../filters/filter-value-input';
 import { NO_VALUE_OPS, useFilterRules } from '../filters/filter-panel-content';
 import { GridFilterChipsRoot } from '../grid/styled';
+import { joinClassNames } from '../grid/slot-utils';
+import { dataTableClasses } from '../../theme/classes';
 import { ClearFeatherIcon } from '../icons';
 
 /** What a custom `slots.filterChips` receives (plus its `slotProps.filterChips`). */
@@ -232,7 +234,7 @@ export function FilterChips<T extends Record<string, any>>(props: DataTableFilte
     }
 
     return (
-        <GridFilterChipsRoot ref={rootRef} role="group" aria-label={locale.filterChipsLabel} className={className} style={style} sx={sx}>
+        <GridFilterChipsRoot ref={rootRef} role="group" aria-label={locale.filterChipsLabel} className={joinClassNames(dataTableClasses.filterChips, className)} style={style} sx={sx}>
             {parts}
             {removable > 0 ? (
                 <Button

@@ -2,7 +2,7 @@
 // skipLibCheck OFF, so clashes with TanStack's own types surface. Run: pnpm run typecheck:consumer
 import { useRef } from 'react';
 import { LayoutControl, type LayoutControlProps } from '@ackplus/mui-tanstack-data-grid';
-import { DataTable, GridColumnsPanel, GridFilterPanel, GridFilterChips, useGridApi, buildPivot, type DataTableApi, type ColumnDef, type PivotModel, type DataTableLayout, type DataTableExternalFilter, type DataTableVariants, type LayoutSaveStatus, createDataTableTheme } from '@ackplus/mui-tanstack-data-grid';
+import { DataTable, GridColumnsPanel, GridFilterPanel, GridFilterChips, useGridApi, buildPivot, type DataTableApi, type ColumnDef, type PivotModel, type DataTableLayout, type DataTableExternalFilter, type DataTableVariants, type LayoutSaveStatus, createDataTableTheme, dataTableClasses } from '@ackplus/mui-tanstack-data-grid';
 import { createTheme } from '@mui/material/styles';
 type User = { id: number; name: string; age: number | null };
 const columns: ColumnDef<User, any>[] = [
@@ -91,3 +91,15 @@ export const withServerTotals = <DataTable columns={[{ accessorKey: 'name', head
   serverTotals={{ label: 'Total of 0', values: { name: undefined }, loading: true }} />;
 // @ts-expect-error unknown prop must still be rejected
 export const bad = <DataTable columns={columns} data={[]} notAProp />;
+// 2.6: stable class names, the theme registration, and the new props.
+const rowClass: string = dataTableClasses.row;
+export const theme26 = createTheme({
+  palette: { tanstackDataGrid: { headerBg: '#eee' } },
+  components: { MuiTanstackDataGrid: { defaultProps: { keepRowsWhileLoading: true }, styleOverrides: { refreshIndicator: { height: 3 }, [`& .${rowClass}`]: {} } as any } },
+});
+export function V26({ rows }: { rows: User[] }) {
+  return (
+    <DataTable<User> columns={[...columns, { accessorKey: 'id', header: 'Id', fitHeadings: false }]} data={rows} aria-label="Users" aria-labelledby="users-title"
+      keepRowsWhileLoading loading fitHeadings footerCompactBelowWidth={600} footerCompact="label" toolbarOverflow={{ keep: ['columns'], belowWidth: 600 }} />
+  );
+}

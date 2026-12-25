@@ -40,7 +40,9 @@ jobs:
       - name: Consumer types (TypeScript 5.8)
         run: pnpm run typecheck:consumer
       - name: Consumer types (TypeScript 7)
-        run: npx -y -p typescript@7 tsc -p tests/types
+        run: |
+          npx -y -p typescript@7 tsc -p tests/types
+          npx -y -p typescript@7 tsc -p tests/types/tsconfig.nodenext.json
 
   compat:
     name: MUI ${{ matrix.mui }} / React ${{ matrix.react }}

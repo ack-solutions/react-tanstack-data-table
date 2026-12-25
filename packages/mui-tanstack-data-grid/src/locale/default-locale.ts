@@ -158,6 +158,7 @@ export const DEFAULT_LOCALE_TEXT: DataTableLocaleText = {
     // Screen-reader announcements (aria-live)
     announceSort: (column, direction) => (direction === 'none' ? 'Sorting cleared' : `Sorted by ${column}, ${direction}`),
     announceFilteredRows: (count) => `${count} rows after filter`,
+    announceResultsUpdated: 'Results updated',
     announceFilterChips: (count) => (count === 1 ? '1 filter applied' : `${count} filters applied`),
     announcePage: (page, pageCount) => `Page ${page} of ${pageCount}`,
 };

@@ -7,7 +7,7 @@ import type { ResetLayoutAction } from '../../types/api.types';
 import { DEFAULT_RESET_ACTIONS } from '../../types/api.types';
 import type { SavedView, ViewBody } from '../../types/views.types';
 import type { ColumnFilterState } from '../../types/filter.types';
-import { buildViewSnapshot, stableStringify } from '../../utils';
+import { buildViewSnapshot, sameViewBody } from '../../utils';
 import { DEFAULT_INITIAL_STATE } from '../engine-state';
 import type { DataTableApi } from '../../types/api.types';
 import type { EngineApiContext } from './context';
@@ -158,7 +158,7 @@ export function installLayoutApi<T extends Record<string, any>>(api: DataTableAp
         isDirty: () => {
             const active = savedViewsRef.current.find((v) => v.id === activeViewIdRef.current);
             if (!active) return false; // no active saved view → nothing to be dirty against
-            return stableStringify(buildViewSnapshot(currentLayoutState(), snapshotDensity())) !== stableStringify(active.state);
+            return !sameViewBody(buildViewSnapshot(currentLayoutState(), snapshotDensity()), active.state);
         },
     };
 }

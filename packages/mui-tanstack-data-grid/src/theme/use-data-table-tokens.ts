@@ -71,6 +71,8 @@ export function resolveDataTableTokens(theme: Theme, density: DataTableDensity =
         // resize handle) — self-flips per colorScheme via `p = (theme.vars ?? theme).palette`.
         [DT_VARS.bulkBarBg]: p.primary.main,
         [DT_VARS.bulkBarFg]: p.primary.contrastText,
+        [DT_VARS.refreshColor]: p.primary.main,
+        [DT_VARS.refreshOpacity]: 0.5,
         ...(userPal.headerBg ? { [DT_VARS.headerBg]: userPal.headerBg } : {}),
         ...(userPal.stripeBg ? { [DT_VARS.rowBgStripe]: userPal.stripeBg } : {}),
         ...resolveDensityTokens(theme, density),

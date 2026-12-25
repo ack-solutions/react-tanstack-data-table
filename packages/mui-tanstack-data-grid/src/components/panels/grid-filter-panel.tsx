@@ -10,6 +10,8 @@ import type { ComponentType, ReactElement, RefObject } from 'react';
 import type { DataTableApi } from '../../types/api.types';
 import { FilterPanelContent } from '../filters/filter-panel-content';
 import { GridFilterPanelRoot } from '../grid/styled';
+import { joinClassNames } from '../grid/slot-utils';
+import { dataTableClasses } from '../../theme/classes';
 import { useGridApi } from './use-grid-api';
 
 export interface GridFilterPanelProps<T extends Record<string, any> = Record<string, any>> {
@@ -40,7 +42,7 @@ export function GridFilterPanel<T extends Record<string, any> = Record<string, a
     if (!table.options.enableAdvanceColumnFilter) return null;
     return (
         <GridFilterPanelRoot
-            className={className}
+            className={joinClassNames(dataTableClasses.filterPanel, className)}
             sx={[embedded ? EMBEDDED_ROOT : null, ...(Array.isArray(sx) ? sx : [sx])]}
             data-embedded={embedded ? '' : undefined}
         >

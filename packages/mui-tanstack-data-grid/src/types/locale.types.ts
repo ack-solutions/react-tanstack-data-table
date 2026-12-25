@@ -159,6 +159,8 @@ export interface DataTableLocaleText {
     // Screen-reader announcements (aria-live)
     announceSort: (column: string, direction: 'ascending' | 'descending' | 'none') => string;
     announceFilteredRows: (count: number) => string;
+    /** Spoken after a filter change when the server gave no total, so there is no number to say. */
+    announceResultsUpdated: string;
     /** Spoken when the filter chips strip gains or loses a chip (`enableFilterChips`). */
     announceFilterChips: (count: number) => string;
     announcePage: (page: number, pageCount: number) => string;

@@ -69,6 +69,7 @@ See [Sorting](/features/sorting) · [Filtering](/features/filtering) · [Quick F
 | `paginationMode` | `'client' \| 'server'` | `'client'` | `'server'` requests one page at a time via `onFetchData` — needs `rowCount`. |
 | `rowsPerPageOptions` | `number[]` | `[5,10,25,50,100]` | Page-size choices; `[]` hides the selector. |
 | `footerCompactBelowWidth` | `number` | — | Below this grid width the footer drops "Rows per page" ([guide](/features/pagination#page-size-options)). |
+| `footerCompact` | `'range' \| 'label'` | `'range'` | What that narrow footer drops: the label and the page-size select, or only the label. |
 
 ## Selection
 
@@ -122,10 +123,11 @@ See [Row grouping](/features/row-grouping) · [Aggregation](/features/aggregatio
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `density` | `'compact' \| 'standard' \| 'comfortable'` | — | **Controlled** density — overrides the selector. |
-| `defaultDensity` | `'compact' \| 'standard' \| 'comfortable'` | `'standard'` | **Uncontrolled** initial density; the selector can still change it. |
+| `defaultDensity` | `'compact' \| 'standard' \| 'comfortable'` | `'standard'` | **Uncontrolled** density; the selector can still change it. A changed value is followed until the user picks another density. |
 | `striped` | `boolean` | `false` | Alternate row background. |
 | `hover` | `boolean` | `true` | Highlight the hovered row. |
 | `fitToScreen` | `boolean` | `true` | Stretch columns to fill width. |
+| `fitHeadings` | `boolean` | `false` | Never cut off a heading ([guide](/features/columns#never-cut-off-a-heading-fitheadings)). |
 | `stickyHeader` | `boolean` | — | Pin the header; on its own it bounds the body at `maxHeight` (see [Height & scrolling](#height--scrolling)). |
 | `stickyFooter` | `boolean` | — | Pin the pagination footer; like `stickyHeader`, it bounds the body. |
 | `maxHeight` | `string \| number` | `480`¹ | Cap the scroll viewport; **active on its own**; `'none'` = no cap. ¹Default applied only in a bounded mode. |
@@ -167,12 +169,14 @@ See [Row grouping](/features/row-grouping) · [Aggregation](/features/aggregatio
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `loading` | `boolean` | `false` | Show skeleton rows. |
+| `keepRowsWhileLoading` | `boolean` | `false` | Keep the old rows, faded, while new ones are read ([guide](/features/server-side#keep-the-rows-while-loading-keeprowswhileloading)). |
 | `noRowsMessage` | `string \| ReactNode` | `'No rows'` | Empty-state message. |
 | `skeletonRows` | `number` | `5` | Skeleton row count. |
 | `slots` | `Partial<DataTableSlots>` | — | Replace any sub-component. |
 | `slotProps` | `PartialSlotProps` | — | Inject props/`sx` into parts. |
 | `apiRef` | `RefObject<DataTableApi<T>>` | — | Imperative handle. |
 | `sx` | `SxProps` | — | Root styles. |
+| `aria-label` / `aria-labelledby` | `string` | — | The grid's accessible name ([guide](/features/accessibility#name-the-grid)). |
 | `onRowClick` | `(event, row) => void` | — | Fires when a row is clicked. Not fired from the selection, expander, or actions cells, an editable cell, or any column with [`disableRowClick`](/features/cells#cells-with-their-own-controls). |
 | `selectOnRowClick` | `boolean` | `false` | Clicking anywhere in a row toggles its selection (needs `enableRowSelection`; respects single/multi mode + per-row selectability). Composes with `onRowClick`. |
 | `logging` | `boolean \| DataTableLoggingOptions` | `false` | Debug logging. |

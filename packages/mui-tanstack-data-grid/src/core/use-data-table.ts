@@ -13,7 +13,7 @@ import { useTable } from '@tanstack/react-table';
 import type { RowPinningState, PaginationState } from '@tanstack/react-table';
 import type { ColumnPinningState } from '../types/tanstack.types';
 import { resolveScrollLayout, type ScrollLayout } from '../components/grid/scroll-layout';
-import { useFillHeight, useGridWidth } from './use-grid-measure';
+import { useFillHeight, useGridWidth, useIsomorphicLayoutEffect } from './use-grid-measure';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { useTheme } from '@mui/material/styles';
 import { useMemo, useReducer, useState, useRef, useCallback, useEffect, type RefObject } from 'react';
@@ -46,11 +46,13 @@ import {
     readPersistedState,
     readPersistedViews,
     buildViewSnapshot,
-    stableStringify,
+    sameViewBody,
+    columnTypesById,
+    withFilterColumnTypes,
     pickLayout,
     LAYOUT_KEYS,
 } from '../utils';
-import { DEFAULT_INITIAL_STATE, uiReducer, type EngineUIState } from './engine-state';
+import { DEFAULT_INITIAL_STATE, uiReducer, type EngineAction, type EngineUIState } from './engine-state';
 import { useEvent, useLatestRef } from './hook-utils';
 import { useExportRunner } from './use-export-runner';
 import { buildPivot, isPivotActive, PIVOT_ROW_ID } from '../utils/pivot';
@@ -70,6 +72,8 @@ import { installGroupingApi } from './api/grouping-api';
 const EMPTY_ROWS: never[] = [];
 // Stable empty state for features that are off (a fresh [] each render would break memos).
 const EMPTY_LIST: never[] = [];
+// `fitHeadings` off (or nothing measured yet).
+const NO_WIDTHS: Record<string, number> = {};
 
 export interface UseDataTableResult<T extends Record<string, any> = any> {
     table: TableOf<T>;
@@ -86,6 +90,8 @@ export interface UseDataTableResult<T extends Record<string, any> = any> {
         isServerSorting: boolean;
         tableData: T[];
         tableTotalRow: number;
+        /** `tableTotalRow` is the real total (`false`: server pages with no total given). */
+        totalKnown: boolean;
         tableLoading: boolean;
         /** The last `onFetchData` failure, or `null` (cleared by the next successful load). */
         fetchError: unknown;
@@ -148,6 +154,8 @@ export interface UseDataTableResult<T extends Record<string, any> = any> {
         resetAllAndReload: () => void;
         triggerRefresh: (options?: boolean | DataRefreshOptions, fallbackReason?: string) => Promise<void>;
         setDensity: (density: DataTableDensity) => void;
+        /** `fitHeadings`: the width each heading needs, by column id. */
+        setHeadingWidths: (widths: Record<string, number>) => void;
         handleCancelExport: () => void;
         renderRowModel: { rowVirtualizer: ReturnType<typeof useVirtualizer<HTMLDivElement, Element>> };
     };
@@ -383,7 +391,37 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         [seedState, seedDensity, seedColumnPinning, seedRowPinning],
     );
 
-    const [ui, dispatch] = useReducer(uiReducer, initialUIState);
+    // Filter rules carry their column's `type` (#40). Filled in here, on the way into the state, so
+    // it covers every source: the panel, `apiRef`, `initialState`, a stored state, a saved view.
+    const filterTypes = useMemo(() => columnTypesById<T>(columns as any), [columns]);
+    const filterTypesRef = useRef(filterTypes);
+    filterTypesRef.current = filterTypes;
+    const [ui, rawDispatch] = useReducer(uiReducer, initialUIState, (s) => ({ ...s, columnFilter: withFilterColumnTypes(s.columnFilter, filterTypes) }));
+    const dispatch = useCallback((action: EngineAction) => {
+        if (action.type === 'SET_COLUMN_FILTER' || action.type === 'SET_COLUMN_FILTER_RESET_PAGE') {
+            rawDispatch({ ...action, payload: withFilterColumnTypes(action.payload, filterTypesRef.current) });
+        } else if (action.type === 'RESET_ALL' && action.payload.columnFilter) {
+            rawDispatch({ ...action, payload: { ...action.payload, columnFilter: withFilterColumnTypes(action.payload.columnFilter, filterTypesRef.current) } });
+        } else {
+            rawDispatch(action);
+        }
+    }, []);
+
+    // A changed `defaultDensity` is followed until the user picks another density (#39). "Picked"
+    // means "differs from the default", the same rule that decides whether a density is saved.
+    const densityFollow = useRef({ factory: initialDensity, density: ui.density, picked: seedDensity !== initialDensity });
+    useIsomorphicLayoutEffect(() => {
+        const seen = densityFollow.current;
+        if (ui.density !== seen.density) {
+            seen.density = ui.density;
+            seen.picked = ui.density !== seen.factory;
+        }
+        if (initialDensity === seen.factory) return;
+        seen.factory = initialDensity;
+        if (seen.picked || controlledDensity !== undefined) return;
+        seen.density = initialDensity;
+        dispatch({ type: 'SET_DENSITY', payload: initialDensity });
+    }, [initialDensity, ui.density, controlledDensity, dispatch]);
 
     const [serverData, setServerData] = useState<T[] | null>(null);
     const [serverTotal, setServerTotal] = useState<number>(0);
@@ -620,7 +658,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
     }, [enhancedColumns]);
     // One measurement of the grid's own box for everything that follows its width.
     const wantGridWidth = roomColumns.length > 0 || props.toolbarVariant === 'auto' || props.listViewBelowWidth != null
-        || props.footerCompactBelowWidth != null || !!props.onGridWidthChange;
+        || props.footerCompactBelowWidth != null || props.toolbarOverflow?.belowWidth != null || !!props.onGridWidthChange;
     const gridWidth = useGridWidth(tableContainerRef, wantGridWidth);
     const onGridWidthChangeRef = useLatestRef(props.onGridWidthChange);
     useEffect(() => {
@@ -643,13 +681,26 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         [ui.columnPinning],
     );
 
+    // `fitHeadings`: GridView measures each heading; its width becomes the column's floor. It goes
+    // in as `minSize`, so drawing, resizing and Autosize all respect it and nothing is saved.
+    const [headingWidths, setHeadingWidths] = useState<Record<string, number>>(NO_WIDTHS);
+    const fittedColumns = useMemo(() => {
+        if (headingWidths === NO_WIDTHS) return enhancedColumns;
+        const walk = (cols: any[]): any[] => cols.map((c) => {
+            if (Array.isArray(c.columns)) return { ...c, columns: walk(c.columns) };
+            const width = headingWidths[c.id];
+            return width > (c.minSize ?? 0) ? { ...c, minSize: width } : c;
+        });
+        return walk(enhancedColumns as any[]) as typeof enhancedColumns;
+    }, [enhancedColumns, headingWidths]);
+
     // TanStack v9: the features (and their row models) are fixed when the table is created —
     // see core/grid-features.ts. What v8 did by passing or omitting `get*RowModel` options,
     // the options and the controlled state below do.
     const table = useTable<typeof gridFeatures, T>({
         features: gridFeatures,
         data: tableData,
-        columns: enhancedColumns,
+        columns: fittedColumns,
         // initialState.columnPinning is left/right (1.x shape); TanStack v9 takes start/end.
         initialState: {
             ...(initialStateConfig as any),
@@ -896,7 +947,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
     // on the render that populates the api — unlike an imperative api.views.isDirty() read).
     const activeViewBody = savedViews.find((v) => v.id === activeViewId)?.state;
     const viewsDirty = enableSavedViews && !!activeViewBody
-        ? stableStringify(buildViewSnapshot(table.getState(), controlledDensity !== undefined ? undefined : ui.density)) !== stableStringify(activeViewBody)
+        ? !sameViewBody(buildViewSnapshot(table.getState(), controlledDensity !== undefined ? undefined : ui.density), activeViewBody)
         : false;
 
     // Selection totals count the underlying rows; with grouping, getRowCount() counts groups.
@@ -1011,7 +1062,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
     const handleColumnFilterChangeHandler = useCallback(
         (updater: any, isApply = false) => {
             const prev = uiRef.current.columnFilter;
-            const next = typeof updater === 'function' ? updater(prev) : updater;
+            const next = withFilterColumnTypes(typeof updater === 'function' ? updater(prev) : updater, filterTypesRef.current);
             if (isApply) {
                 nextFetchDelayRef.current = 0;
                 dispatch({ type: 'SET_COLUMN_FILTER_RESET_PAGE', payload: next });
@@ -1103,7 +1154,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         return {
             sorting: initialStateConfig.sorting || [],
             globalFilter: initialStateConfig.globalFilter ?? '',
-            columnFilter: (initialStateConfig.columnFilter ?? DEFAULT_INITIAL_STATE.columnFilter) as ColumnFilterState,
+            columnFilter: withFilterColumnTypes((initialStateConfig.columnFilter ?? DEFAULT_INITIAL_STATE.columnFilter) as ColumnFilterState, filterTypesRef.current),
             ...(enablePagination ? { pagination: resetPagination } : {}),
             selectionState: initialStateConfig.selectionState ?? DEFAULT_INITIAL_STATE.selectionState,
             expanded: {},
@@ -1388,6 +1439,9 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             isServerSorting,
             tableData,
             tableTotalRow: effectiveTotalRow,
+            // Server data with no `rowCount`: the number at hand is only this page's rows.
+            totalKnown: !isServerPagination || !enablePagination
+                || (serverData !== null ? serverTotal >= 0 : (props.rowCount ?? props.totalRow ?? -1) >= 0),
             tableLoading,
             fetchError,
             rows,
@@ -1429,6 +1483,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             resetAllAndReload,
             triggerRefresh,
             setDensity: (density: DataTableDensity) => dispatch({ type: 'SET_DENSITY', payload: density }),
+            setHeadingWidths,
             handleCancelExport,
             renderRowModel: { rowVirtualizer },
         },

@@ -44,6 +44,7 @@ export type DataTableClassKey =
     | 'loadingOverlay'
     | 'noRowsOverlay'
     | 'errorOverlay'
+    | 'refreshIndicator'
     | 'columnsPanel'
     | 'filterPanel'
     | 'filterChips';

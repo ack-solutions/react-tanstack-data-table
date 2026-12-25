@@ -55,12 +55,13 @@ On a narrow grid, put the built-in controls under one More (⋮) menu and keep o
 Search, filters, saved views and the layout control always stay.
 
 ```tsx
-<DataTable toolbarOverflow={narrow ? { keep: ['export'] } : undefined} … />
+<DataTable toolbarOverflow={{ keep: ['export'], belowWidth: 600 }} … />
 ```
 
 Each item opens what its button opens (the Columns panel, the Density or Export menu), anchored to the
 More button; Refresh, Reset and the list toggle act at once. A control replaced by a slot keeps its own
-button. The app decides when to turn it on, for example by the grid's width. The menu's label is
+button. `belowWidth` turns the menu on only while the **grid itself** is narrower than that (px); without
+it the menu is always used. The menu's label is
 `localeText.toolbarMore` and its icon `slots.toolbarMoreIcon`; a custom `renderToolbar` gets it as
 `controls.more`.
 

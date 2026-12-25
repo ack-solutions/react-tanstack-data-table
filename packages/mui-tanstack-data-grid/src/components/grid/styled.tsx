@@ -7,7 +7,7 @@
  * Each export is annotated with `DivSlot` — without an explicit, nameable type the
  * emitted `.d.ts` references pnpm-internal paths (TS2742) and the build fails.
  */
-import { styled } from '@mui/material/styles';
+import { keyframes, styled } from '@mui/material/styles';
 import type { SxProps, Theme } from '@mui/material/styles';
 import type { ForwardRefExoticComponent, HTMLAttributes, RefAttributes } from 'react';
 
@@ -174,6 +174,10 @@ export const GridRoot = styled('div', { name: 'MuiTanstackDataGrid', slot: 'Root
         '&[data-pinned-shadow="always"] [data-pinned-edge="end"], &[data-scrolled-end] [data-pinned-edge="end"]': {
             boxShadow: endEdgeShadow,
         },
+
+        // `keepRowsWhileLoading`: the old rows fade while the new ones are read.
+        '& [data-rows]': { transition: 'opacity 120ms ease' },
+        '&[data-refreshing] [data-rows]': { opacity: 'var(--dt-refresh-opacity)' },
 
         // ── Built-in columns ──
         // The checkbox / expander cells are fixed-width and hold one centred control, so
@@ -414,7 +418,13 @@ export const GridFooter = styled('div', { name: 'MuiTanstackDataGrid', slot: 'Fo
 // Centered message/content overlay. Base styles shared by the no-rows and loading
 // overlays (each a distinct MUI slot so styleOverrides.{noRowsOverlay,loadingOverlay}
 // target them independently).
+// Centred in what is in sight, not in the full width of the columns: sticky to the start of the
+// scroll box and as wide as it (`cqi`; GridView makes the scroller a container while one shows).
 const overlayBase = {
+    position: 'sticky',
+    insetInlineStart: 0,
+    width: ['100%', '100cqi'],
+    boxSizing: 'border-box',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -435,6 +445,24 @@ export const GridErrorOverlay = styled('div', { name: 'MuiTanstackDataGrid', slo
 
 /** Wrapper for a custom `slots.loadingOverlay` (the default loading UI is skeleton rows). */
 export const GridLoadingOverlay = styled('div', { name: 'MuiTanstackDataGrid', slot: 'LoadingOverlay' })(overlayBase) as unknown as DivSlot;
+
+const refreshMove = keyframes({ from: { backgroundPositionX: '0px' }, to: { backgroundPositionX: '480px' } });
+
+/**
+ * `keepRowsWhileLoading`: a thin moving line under the headings. It is as wide as the columns, and
+ * its pattern repeats, so some of it is in sight at any sideways scroll. It takes no room.
+ */
+export const GridRefreshIndicator = styled('div', { name: 'MuiTanstackDataGrid', slot: 'RefreshIndicator' })({
+    position: 'absolute',
+    top: '100%',
+    insetInline: 0,
+    height: 2,
+    pointerEvents: 'none',
+    backgroundImage: 'linear-gradient(90deg, transparent, var(--dt-refresh-color) 50%, transparent)',
+    backgroundSize: '480px 100%',
+    animation: `${refreshMove} 1.2s linear infinite`,
+    '@media (prefers-reduced-motion: reduce)': { animation: 'none', backgroundImage: 'none', backgroundColor: 'var(--dt-refresh-color)' },
+}) as unknown as DivSlot;
 
 /** The column-sized track inside the scroller (hosts header/body/bands/aggregation). */
 export const GridGrid = styled('div', { name: 'MuiTanstackDataGrid', slot: 'Grid' })({}) as unknown as DivSlot;

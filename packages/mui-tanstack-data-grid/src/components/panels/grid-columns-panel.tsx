@@ -8,6 +8,8 @@ import type { ReactElement, RefObject } from 'react';
 
 import type { DataTableApi } from '../../types/api.types';
 import { GridColumnsPanelRoot } from '../grid/styled';
+import { joinClassNames } from '../grid/slot-utils';
+import { dataTableClasses } from '../../theme/classes';
 import { ColumnsPanelContent } from '../toolbar/columns-panel';
 import { useGridApi } from './use-grid-api';
 
@@ -36,7 +38,7 @@ export function GridColumnsPanel<T extends Record<string, any> = Record<string, 
     const controlled = table.options.state ?? {};
     const has = (key: string, prop: boolean | undefined) => key in controlled && prop !== false;
     return (
-        <GridColumnsPanelRoot className={className} sx={sx}>
+        <GridColumnsPanelRoot className={joinClassNames(dataTableClasses.columnsPanel, className)} sx={sx}>
             <ColumnsPanelContent
                 table={table}
                 api={api}

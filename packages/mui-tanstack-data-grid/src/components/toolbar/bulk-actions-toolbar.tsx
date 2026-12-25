@@ -19,6 +19,8 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { SelectionState } from '../../types/selection.types';
 import { useLocaleText } from '../../locale/locale-context';
 import { GridBulkActionsToolbar } from '../grid/styled';
+import { joinClassNames } from '../grid/slot-utils';
+import { dataTableClasses } from '../../theme/classes';
 
 export interface BulkActionsToolbarProps {
     selectedCount: number;
@@ -57,7 +59,7 @@ export function BulkActionsToolbar({
 }: BulkActionsToolbarProps): ReactNode {
     const locale = useLocaleText();
     return (
-        <GridBulkActionsToolbar {...rest} className={className} style={style} sx={sx}>
+        <GridBulkActionsToolbar {...rest} className={joinClassNames(dataTableClasses.bulkActionsToolbar, className)} style={style} sx={sx}>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
                 {selectionState.type === 'exclude' && totalCount != null ? locale.selectedOfAll(selectedCount, totalCount) : locale.selectedRows(selectedCount)}
             </Typography>

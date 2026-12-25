@@ -27,6 +27,17 @@ export function stableStringify(value: unknown): string {
     );
 }
 
+/**
+ * Whether two view bodies are the same. A rule's `columnType` is left out: the grid fills it in,
+ * and a view saved before it did must not read as changed.
+ */
+export function sameViewBody(a: Partial<ViewBody>, b: Partial<ViewBody>): boolean {
+    const plain = (v: Partial<ViewBody>) => stableStringify(
+        v.columnFilter?.filters ? { ...v, columnFilter: { ...v.columnFilter, filters: v.columnFilter.filters.map(({ columnType: _type, ...rule }) => rule) } } : v,
+    );
+    return plain(a) === plain(b);
+}
+
 export function buildViewSnapshot(state: Partial<TableState>, density?: DataTableDensity): ViewBody {
     const cf = state.columnFilter;
     return {

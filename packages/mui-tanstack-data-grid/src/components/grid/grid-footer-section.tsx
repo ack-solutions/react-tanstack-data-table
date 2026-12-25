@@ -10,8 +10,10 @@ import type { DataTableApi } from '../../types/api.types';
 import type { DataTableLocaleText } from '../../types/locale.types';
 import type { DataTableSlotProps, DataTableSlots } from '../../types/slots.types';
 import type { ResolvedSlotProps } from './slot-utils';
-import { mergeSx } from './slot-utils';
+import { joinClassNames, mergeSx } from './slot-utils';
 import { GridPagination } from './styled';
+import { srOnly } from './cell-helpers';
+import { dataTableClasses } from '../../theme/classes';
 
 export interface GridFooterSectionProps {
     FooterSlot: ComponentType<any>;
@@ -25,8 +27,8 @@ export interface GridFooterSectionProps {
     locale: DataTableLocaleText;
     slots: Partial<DataTableSlots> | undefined;
     slotProps: DataTableSlotProps | undefined;
-    /** Narrow grid (`footerCompactBelowWidth`): no "Rows per page" label and select. */
-    compact?: boolean;
+    /** Narrow grid (`footerCompactBelowWidth`): `'range'` drops "Rows per page" and its select, `'label'` only the words. */
+    compact?: false | 'range' | 'label';
     /** After the footer's own controls (the Back to top button). */
     trailing?: ReactNode;
     /** Stay at the bottom of the box that scrolls the grid (the page or a pane), for `backToTop`. */
@@ -40,7 +42,7 @@ export function GridFooterSection(props: GridFooterSectionProps): ReactNode {
     // Keep the current pageSize in the options so MUI's Select always has a matching value
     // (avoids its out-of-range console error when the active pageSize isn't one of the
     // configured choices). `[]` still hides the selector.
-    const pageSizeOptions = compact
+    const pageSizeOptions = compact === 'range'
         ? []
         : rowsPerPageOptions.length > 0 && !rowsPerPageOptions.includes(pagination.pageSize)
             ? [...rowsPerPageOptions, pagination.pageSize].sort((a, b) => a - b)
@@ -48,7 +50,7 @@ export function GridFooterSection(props: GridFooterSectionProps): ReactNode {
     return (
         <FooterSlot
             {...footerSlotProps.rest}
-            className={footerSlotProps.className}
+            className={joinClassNames(dataTableClasses.footer, footerSlotProps.className)}
             style={footerSlotProps.style}
             // With a footerFilter the footer is a flex row: filter on the left, pagination on the
             // right — but below `sm` it wraps, so the pager drops to its own line.
@@ -69,6 +71,7 @@ export function GridFooterSection(props: GridFooterSectionProps): ReactNode {
             ) : null}
             {enablePagination ? (
                 <GridPagination
+                    className={dataTableClasses.pagination}
                     sx={
                         footerFilter
                             ? {
@@ -91,7 +94,8 @@ export function GridFooterSection(props: GridFooterSectionProps): ReactNode {
                         onPageChange={(_: unknown, page: number) => api.pagination.goToPage(page)}
                         onRowsPerPageChange={(e: any) => api.pagination.setPageSize(Number(e.target.value))}
                         rowsPerPageOptions={pageSizeOptions}
-                        labelRowsPerPage={locale.paginationRowsPerPage}
+                        // `'label'`: still the select's accessible name, just not drawn.
+                        labelRowsPerPage={compact === 'label' ? <Box component="span" sx={srOnly}>{locale.paginationRowsPerPage}</Box> : locale.paginationRowsPerPage}
                         labelDisplayedRows={({ from, to, count }: { from: number; to: number; count: number }) => locale.paginationDisplayedRows({ from, to, count })}
                         // slotProps.pagination LAST (leaf control) — deliberate overrides win.
                         {...(slotProps?.pagination ?? {})}

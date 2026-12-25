@@ -18,9 +18,10 @@ import { flushSync } from 'react-dom';
 import { SortAscFeatherIcon, SortDescFeatherIcon } from '../icons';
 import type { DataTableProps } from '../../types/data-table.types';
 import type { UseDataTableResult } from '../../core/use-data-table';
-import { GridRoot, GridScroller, GridGrid, GridHeader, GridHeaderRow, GridHeaderCell, GridBody, GridRow, GridCell, GridCellContent, GridListItem, GridDetailPanel, GridFooter, GridFooterRow, GridOverlay, GridErrorOverlay, GridLoadingOverlay, GridPinnedTopBand, GridPinnedBottomBand } from './styled';
+import { GridRoot, GridScroller, GridGrid, GridHeader, GridHeaderRow, GridHeaderCell, GridBody, GridRow, GridCell, GridCellContent, GridListItem, GridDetailPanel, GridFooter, GridFooterRow, GridOverlay, GridErrorOverlay, GridRefreshIndicator, GridLoadingOverlay, GridPinnedTopBand, GridPinnedBottomBand } from './styled';
 import { resolveSlotProps, mergeSx, joinClassNames } from './slot-utils';
 import { GridBackToTop, backToTop as goBackToTop, useBackToTopVisible } from './back-to-top';
+import { useHeadingWidths } from './use-heading-widths';
 import { useKeyboardNav, type FocusedCell } from './use-keyboard-nav';
 import { EditCell } from './edit-cell';
 import { ColumnMenu } from './column-menu';
@@ -39,6 +40,7 @@ import type { DataTableExternalFilter } from '../../types/data-table.types';
 
 const NO_EXTERNAL_FILTERS: DataTableExternalFilter[] = [];
 import { useStableValue } from '../../core/hook-utils';
+import { dataTableClasses } from '../../theme/classes';
 import { DEFAULT_VARIANTS, type DataTableVariants } from '../../theme/tokens';
 
 export interface GridViewProps<T extends Record<string, any>> extends DataTableProps<T> {
@@ -67,7 +69,8 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         enableRowSelection,
         getRowClassName,
         getCellClassName,
-        loading,
+        loading: loadingProp,
+        keepRowsWhileLoading = false,
         skeletonRows = 5,
         noRowsMessage,
         emptyMessage,
@@ -76,6 +79,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         enableColumnVisibility,
         enableColumnMenu = true,
         columnMenuOverlay = false,
+        fitHeadings = false,
         columnMenuFilter = 'auto',
         enableColumnPinning,
         enableExport,
@@ -104,7 +108,8 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         toolbarTextMinWidth = 950,
         listViewBelowWidth,
         footerCompactBelowWidth,
-        toolbarOverflow,
+        footerCompact: footerCompactMode = 'range',
+        toolbarOverflow: toolbarOverflowProp,
         searchDebounceMs,
         searchVariant,
         enableFilterChips = false,
@@ -190,7 +195,8 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     const gridWidth = derived.gridWidth;
     const below = (limit: number | undefined) => limit != null && gridWidth != null && gridWidth < limit;
     const resolvedToolbarVariant = toolbarVariant === 'auto' ? (below(toolbarTextMinWidth) ? 'icon' : 'text') : toolbarVariant;
-    const footerCompact = below(footerCompactBelowWidth);
+    const footerCompact = below(footerCompactBelowWidth) && footerCompactMode;
+    const toolbarOverflow = toolbarOverflowProp?.belowWidth == null || below(toolbarOverflowProp.belowWidth) ? toolbarOverflowProp : undefined;
     // List view: controlled via `listView`/`onListViewChange`, else an internal (toolbar-toggled)
     // state, else `listViewBelowWidth`. Only renders as a list when `renderListItem` is provided.
     const [internalListView, setInternalListView] = useState<boolean | undefined>(listView);
@@ -213,6 +219,15 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     // top rows 0..T-1, center T..T+C-1, bottom T+C..T+C+B-1.
     const topCount = topRows.length;
     const allRenderedRows = topRows.length || bottomRows.length ? [...topRows, ...rows, ...bottomRows] : rows;
+    // `loading` is the app's; `tableLoading` also covers the grid's own `onFetchData` reads.
+    const busy = !!loadingProp || derived.tableLoading;
+    // `keepRowsWhileLoading`: the old rows stay (faded) while there are any, else skeletons.
+    const refreshing = keepRowsWhileLoading && busy && allRenderedRows.length > 0;
+    const loading = keepRowsWhileLoading ? busy && !refreshing : !!loadingProp;
+    const loadFailed = !loading && rows.length === 0 && derived.fetchError != null;
+    // A message instead of rows. It is centred in what is in sight, so the scroller becomes a
+    // size container for it (only then: containment is not free for the page's layout).
+    const overlayShown = loading ? !!LoadingOverlaySlot : rows.length === 0;
     const rowVirtualizer = actions.renderRowModel.rowVirtualizer;
     // 'rows': the virtualizer draws what is in sight; 'paint': every row drawn, painting skipped
     // out of sight (the page or a pane scrolls the grid); 'off'.
@@ -223,7 +238,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     // `backToTop` it stays at the bottom of what is in sight instead, so the button is reachable.
     const stickyFooterToView = !!backToTop && !derived.scrollLayout.bounded;
 
-    // Publish column widths as CSS variables (recomputed only when sizing changes).
+    // Publish column widths as CSS variables (recomputed only when the sizing or the columns change).
     // Var names use a CSS-safe id (dots → `_`) so nested accessorKey columns
     // like `unit.user.firstName` don't break `var(--col-…)` parsing.
     const columnSizeVars = useMemo(() => {
@@ -233,7 +248,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         }
         return vars;
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [table.getState().columnSizingInfo, table.getState().columnSizing, table.getState().columnVisibility, table.getState().columnOrder]);
+    }, [table.options.columns, table.getState().columnSizingInfo, table.getState().columnSizing, table.getState().columnVisibility, table.getState().columnOrder]);
 
     const totalSize = table.getTotalSize();
     const columnSizing = table.getState().columnSizing;
@@ -243,6 +258,16 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     const themeVariants = (theme.components as any)?.MuiTanstackDataGrid?.defaultProps?.variants as DataTableVariants | undefined;
     const variants = { ...DEFAULT_VARIANTS, ...themeVariants, ...variantsProp };
     const isRtl = theme.direction === 'rtl';
+    // `fitHeadings`: plain-text headings only (a component knows its own width; set its `minSize`).
+    const fitted = listViewActive ? [] : table.getVisibleLeafColumns().filter((c) => {
+        const def = c.columnDef as any;
+        return (def.fitHeadings ?? fitHeadings) && typeof def.header === 'string' && !def.wrapText && !c.id.startsWith('_');
+    });
+    useHeadingWidths(refs.tableContainerRef, fitted.map((c) => c.id), [
+        // Compared by value: the columns may be a new array on every render.
+        fitted.map((c) => `${c.columnDef.header}:${c.getCanSort()}`).join('\n'),
+        density, theme, enableColumnMenu, columnMenuOverlay, expandInFirstCell, slots?.columnMenuIcon, slots?.sortIconAsc,
+    ], actions.setHeadingWidths);
     // Multi-level (grouped) headers: when there's more than one header row, columns
     // must hold their exact widths so a group header spans its leaves pixel-perfectly
     // (flex-grow would stretch a group cell by less than its leaves and misalign them).
@@ -493,6 +518,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
     // The height model is worked out by the engine (it also decides whether to virtualize).
     const { rootStyle, scrollerStyle } = derived.scrollLayout;
     const emptyText = noRowsMessage ?? emptyMessage ?? locale.noRows;
+    const columnCount = listViewActive ? 1 : table.getVisibleLeafColumns().length;
 
     const renderHeader = () => {
         const headerGroups = table.getHeaderGroups();
@@ -502,7 +528,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                 {...headerRowSlotProps.rest}
                 role="row"
                 aria-rowindex={hgIndex + 1}
-                className={headerRowSlotProps.className}
+                className={joinClassNames(dataTableClasses.headerRow, headerRowSlotProps.className)}
                 style={headerRowSlotProps.style}
                 sx={headerRowSlotProps.sx}
             >
@@ -548,7 +574,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                                 'aria-colindex': colIndex + 1,
                                 onFocus: () => kbd.setFocused({ row: 0, col: colIndex }),
                             } : {})}
-                            className={joinClassNames(headerClassName, headerCellSlotProps.className)}
+                            className={joinClassNames(dataTableClasses.headerCell, headerClassName, headerCellSlotProps.className)}
                             aria-sort={sorted === 'asc' ? 'ascending' : sorted === 'desc' ? 'descending' : 'none'}
                             {...(canSort ? { onClick: column.getToggleSortingHandler() } : {})}
                             {...(canDrag ? {
@@ -569,7 +595,10 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                                 // and collides when a partly-pinned group splits into two header cells.
                                 flex: isGroupHeader ? `0 0 ${header.getSize()}px` : flexFor(column),
                                 width: isGroupHeader ? `${header.getSize()}px` : columnSizeCssVar(column.id),
-                                justifyContent: align === 'right' ? 'flex-end' : align === 'center' ? 'center' : 'flex-start',
+                                // Right-aligned: the menu and arrow come BEFORE the title, so the title
+                                // ends on the cell padding, where the values end.
+                                flexDirection: align === 'right' ? 'row-reverse' : undefined,
+                                justifyContent: align === 'center' ? 'center' : 'flex-start',
                                 cursor: canSort ? 'pointer' : 'default',
                                 gap: theme.spacing(0.5),
                                 ...getPinnedStyle(column),
@@ -590,7 +619,10 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                                     gap: 0.5,
                                     flex: 1,
                                     minWidth: 0,
-                                    justifyContent: align === 'right' ? 'flex-end' : align === 'center' ? 'center' : 'flex-start',
+                                    flexDirection: align === 'right' ? 'row-reverse' : undefined,
+                                    justifyContent: align === 'center' ? 'center' : 'flex-start',
+                                    // The room the rows' expand arrow takes (its 24px slot and the gap after it), so the title starts where the values do.
+                                    ...(expandInFirstCell && isLeafRow && column.id === firstDataColId && align !== 'right' ? { paddingInlineStart: `calc(24px + ${theme.spacing(0.5)})` } : null),
                                 }}
                             >
                                 <Box
@@ -599,7 +631,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                                     draggable={canDrag || undefined}
                                     onDragStart={canDrag ? (e) => { e.dataTransfer.setData('text/plain', column.id); e.dataTransfer.effectAllowed = 'move'; setDraggingId(column.id); } : undefined}
                                     onDragEnd={canDrag ? () => { setDraggingId(null); setDragOverId(null); } : undefined}
-                                    sx={{ overflow: 'hidden', ...textWrapSx(wrapText), cursor: canDrag ? 'grab' : undefined }}
+                                    sx={{ overflow: 'hidden', textAlign: logicalTextAlign(align), ...textWrapSx(wrapText), cursor: canDrag ? 'grab' : undefined }}
                                 >
                                     {header.isPlaceholder ? null : flexRender(column.columnDef.header, header.getContext())}
                                 </Box>
@@ -640,6 +672,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                                     enableRowGrouping={derived.rowGroupingActive}
                                     icon={slots?.columnMenuIcon}
                                     overlay={columnMenuOverlay}
+                                    atStart={align === 'right'}
                                 />
                             ) : null}
                             {canResize ? (
@@ -719,7 +752,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                     role="row"
                     aria-rowindex={ariaRowIndex}
                     aria-selected={isSelected || undefined}
-                    className={joinClassNames(rowClassName, rowSlotProps.className)}
+                    className={joinClassNames(dataTableClasses.row, rowClassName, rowSlotProps.className)}
                     onClick={rowClickable ? (e: any) => live.current.handleRowClick(e, row) : undefined}
                     data-selected={isSelected || undefined}
                     data-stripe={(striped && isOdd) || undefined}
@@ -736,7 +769,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                         aria-colindex={1}
                         tabIndex={kbd.isFocused(displayIndex + 1, 0) ? 0 : -1}
                         onFocus={() => live.current.setFocused({ row: displayIndex + 1, col: 0 })}
-                        className={listItemSlotProps.className}
+                        className={joinClassNames(dataTableClasses.listItem, listItemSlotProps.className)}
                         style={listItemSlotProps.style}
                         sx={listItemSlotProps.sx}
                     >
@@ -757,7 +790,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                 aria-level={isTree ? row.depth + 1 : undefined}
                 aria-expanded={(isTree && (row.getCanExpand?.() ?? false)) || isGroupRow ? row.getIsExpanded() : undefined}
                 data-group-row={isGroupRow || undefined}
-                className={joinClassNames(rowClassName, rowSlotProps.className)}
+                className={joinClassNames(dataTableClasses.row, rowClassName, rowSlotProps.className)}
                 aria-selected={isSelected || undefined}
                 onClick={rowClickable && !isGroupRow ? (e: any) => live.current.handleRowClick(e, row) : undefined}
                 data-selected={isSelected || undefined}
@@ -814,7 +847,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                             onFocus={() => live.current.setFocused({ row: displayIndex + 1, col: colIndex })}
                             onDoubleClick={editable ? (e: any) => { e.stopPropagation(); if (editMode === 'row') live.current.enterRowEdit(row); else setEditing({ rowId: row.id, columnId: column.id }); } : undefined}
                             onClick={rowClickOff ? (e: any) => e.stopPropagation() : undefined}
-                            className={joinClassNames(cellClassName, cellSlotProps.className)}
+                            className={joinClassNames(dataTableClasses.cell, cellClassName, cellSlotProps.className)}
                             {...(cellSlotProps.sx ? { sx: cellSlotProps.sx } : {})}
                             style={{
                                 flex: flexFor(column),
@@ -853,6 +886,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                                     </Box>
                                 ) : null}
                                 <GridCellContent
+                                    className={dataTableClasses.cellContent}
                                     data-cell-content
                                     data-wrap={wrapText || undefined}
                                     data-align={logicalTextAlign(align)}
@@ -882,7 +916,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                 <DetailPanelSlot
                     {...detailPanelSlotProps.rest}
                     role="row"
-                    className={detailPanelSlotProps.className}
+                    className={joinClassNames(dataTableClasses.detailPanel, detailPanelSlotProps.className)}
                     style={detailPanelSlotProps.style}
                     sx={detailPanelSlotProps.sx}
                 >{renderDetailPanel!(row)}</DetailPanelSlot>
@@ -938,18 +972,21 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
             // A custom loadingOverlay replaces the skeleton rows; else the default skeletons.
             if (LoadingOverlaySlot) {
                 return (
-                    <GridLoadingOverlay {...loadingOverlaySlotProps.rest} role="row" className={loadingOverlaySlotProps.className} style={loadingOverlaySlotProps.style} sx={loadingOverlaySlotProps.sx}>
-                        <LoadingOverlaySlot />
-                    </GridLoadingOverlay>
+                    <div role="row">
+                        <GridLoadingOverlay {...loadingOverlaySlotProps.rest} role="gridcell" aria-colspan={columnCount} className={joinClassNames(dataTableClasses.loadingOverlay, loadingOverlaySlotProps.className)} style={loadingOverlaySlotProps.style} sx={loadingOverlaySlotProps.sx}>
+                            <LoadingOverlaySlot />
+                        </GridLoadingOverlay>
+                    </div>
                 );
             }
             return Array.from({ length: skeletonRows }).map((_, i) => (
-                <GridRow key={`sk-${i}`} role="row">
+                // Nothing to read out; `aria-busy` on the grid says it is loading.
+                <GridRow key={`sk-${i}`} role="row" aria-hidden className={dataTableClasses.row}>
                     {listViewActive ? (
-                        <GridListItem role="cell"><Skeleton width="60%" /></GridListItem>
+                        <GridListItem role="cell" className={dataTableClasses.listItem}><Skeleton width="60%" /></GridListItem>
                     ) : (
                         table.getVisibleLeafColumns().map((column) => (
-                            <GridCell key={column.id} role="cell" {...cellAttrs(column)} style={{ flex: flexFor(column), width: columnSizeCssVar(column.id), ...getPinnedStyle(column) }}>
+                            <GridCell key={column.id} role="cell" className={dataTableClasses.cell} {...cellAttrs(column)} style={{ flex: flexFor(column), width: columnSizeCssVar(column.id), ...getPinnedStyle(column) }}>
                                 <Skeleton width="80%" />
                             </GridCell>
                         ))
@@ -957,13 +994,14 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                 </GridRow>
             ));
         }
-        if (rows.length === 0 && derived.fetchError != null) {
+        if (loadFailed) {
             // Loading failed and there is nothing to show: say so (instead of "No rows") and
             // offer a retry. With rows already on screen the grid keeps them; the app is told
             // through `onFetchError`.
             const retry = () => engine.api.data.refresh();
             return (
-                <GridErrorOverlay {...errorOverlaySlotProps.rest} role="row" className={errorOverlaySlotProps.className} style={errorOverlaySlotProps.style} sx={errorOverlaySlotProps.sx}>
+                <div role="row">
+                <GridErrorOverlay {...errorOverlaySlotProps.rest} role="gridcell" aria-colspan={columnCount} className={joinClassNames(dataTableClasses.errorOverlay, errorOverlaySlotProps.className)} style={errorOverlaySlotProps.style} sx={errorOverlaySlotProps.sx}>
                     {ErrorOverlaySlot ? (
                         <ErrorOverlaySlot error={derived.fetchError} onRetry={retry} />
                     ) : (
@@ -973,13 +1011,16 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                         </>
                     )}
                 </GridErrorOverlay>
+                </div>
             );
         }
         if (rows.length === 0) {
             return (
-                <GridOverlay {...noRowsOverlaySlotProps.rest} role="row" className={noRowsOverlaySlotProps.className} style={noRowsOverlaySlotProps.style} sx={noRowsOverlaySlotProps.sx}>
+                <div role="row">
+                <GridOverlay {...noRowsOverlaySlotProps.rest} role="gridcell" aria-colspan={columnCount} className={joinClassNames(dataTableClasses.noRowsOverlay, noRowsOverlaySlotProps.className)} style={noRowsOverlaySlotProps.style} sx={noRowsOverlaySlotProps.sx}>
                     {NoRowsOverlaySlot ? <NoRowsOverlaySlot emptyText={emptyText} /> : emptyText}
                 </GridOverlay>
+                </div>
             );
         }
         if (isVirtual) {
@@ -1003,7 +1044,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         bandRows.map((row, i) => renderMemoRow(row, startDisplayIndex + i));
 
     const renderAggregation = () => (
-        <GridFooterRow role="row" data-summary-row="">
+        <GridFooterRow role="row" data-summary-row="" className={dataTableClasses.footerRow}>
             {table.getVisibleLeafColumns().map((column) => {
                 const align = getAlign(column);
                 const total = serverTotals ? undefined : columnTotals[column.id];
@@ -1020,6 +1061,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                     <GridCell
                         key={column.id}
                         role="cell"
+                        className={dataTableClasses.cell}
                         data-col-id={column.id}
                         {...cellAttrs(column)}
                         style={{
@@ -1061,8 +1103,15 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
             data-sticky-footer={stickyFooterToView ? '' : undefined}
             data-scrolled-start={scrollEdges.start && trackScrollEdges ? '' : undefined}
             data-scrolled-end={scrollEdges.end && trackScrollEdges ? '' : undefined}
+            data-refreshing={refreshing ? '' : undefined}
             {...rootSlotProps.rest}
-            className={joinClassNames(props.className, rootSlotProps.className)}
+            className={joinClassNames(
+                dataTableClasses.root,
+                loading && dataTableClasses.loading,
+                refreshing && dataTableClasses.refreshing,
+                loadFailed && dataTableClasses.loadError,
+                !loading && !loadFailed && allRenderedRows.length === 0 && dataTableClasses.empty,
+                props.className, rootSlotProps.className)}
             // Merge (not replace) so slotProps.root.style adds properties without nuking
             // the whole style. The --dt-* token defaults are CSS in GridRoot (never inline,
             // so theme / sx overrides work); inline is only what this grid sets explicitly:
@@ -1070,7 +1119,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
             style={{ ...(rowHeight != null ? { '--dt-row-height': `${rowHeight}px` } : {}), ...rootSlotProps.style, ...rootStyle }}
             sx={mergeSx(sx, rootSlotProps.sx)}
         >
-            <GridAnnouncer engine={engine} filterChipCount={enableFilterChips ? appliedFilters.filters.length + (externalFilters?.length ?? 0) : undefined} />
+            <GridAnnouncer engine={engine} filterChipCount={enableFilterChips ? appliedFilters.filters.length + (externalFilters?.length ?? 0) : undefined} busy={busy} emptyText={typeof emptyText === 'string' ? emptyText : locale.noRows} />
             {showToolbar ? (
                 <ToolbarComponent
                     engine={engine}
@@ -1150,32 +1199,45 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
                 {...scrollerSlotProps.rest}
                 ref={refs.tableContainerRef}
                 role={isTree ? 'treegrid' : 'grid'}
+                // Only when set, so a name given through `slotProps.scroller` stays.
+                {...(props['aria-label'] != null ? { 'aria-label': props['aria-label'] } : null)}
+                {...(props['aria-labelledby'] != null ? { 'aria-labelledby': props['aria-labelledby'] } : null)}
+                aria-busy={busy || undefined}
                 aria-rowcount={isTree ? -1 : derived.tableTotalRow + (listViewActive ? 0 : headerRowCount)}
-                aria-colcount={listViewActive ? 1 : table.getVisibleLeafColumns().length}
+                aria-colcount={columnCount}
                 onKeyDown={kbd.onKeyDown}
-                className={scrollerSlotProps.className}
+                className={joinClassNames(dataTableClasses.scroller, scrollerSlotProps.className)}
                 sx={scrollerSlotProps.sx}
                 // scrollerStyle is the required fixed-height layout — internal wins per-property.
-                style={{ ...scrollerSlotProps.style, ...scrollerStyle }}
+                style={{ ...scrollerSlotProps.style, ...scrollerStyle, ...(overlayShown ? { containerType: 'inline-size' } : null) }}
             >
                 <GridTrackSlot
                     {...gridSlotProps.rest}
-                    className={gridSlotProps.className}
+                    className={joinClassNames(dataTableClasses.grid, gridSlotProps.className)}
                     sx={gridSlotProps.sx}
                     // columnSizeVars/width/minWidth are required layout — spread AFTER slot style.
                     style={{ ...gridSlotProps.style, ...(listViewActive ? { width: '100%' } : { ...columnSizeVars, width: fitToScreen ? '100%' : totalSize, minWidth: totalSize }) } as CSSProperties}
                 >
-                    {listViewActive ? null : <HeaderSlot {...headerSlotProps.rest} role="rowgroup" className={headerSlotProps.className} style={headerSlotProps.style} sx={headerSlotProps.sx}>{renderHeader()}</HeaderSlot>}
+                    {listViewActive ? null : <HeaderSlot {...headerSlotProps.rest} role="rowgroup" className={joinClassNames(dataTableClasses.header, headerSlotProps.className)} style={headerSlotProps.style} sx={headerSlotProps.sx}>
+                        {renderHeader()}
+                        {refreshing ? <GridRefreshIndicator aria-hidden className={dataTableClasses.refreshIndicator} /> : null}
+                    </HeaderSlot>}
+                    {listViewActive && refreshing ? (
+                        // No header to hang from: the top of the scroll box instead, taking no height.
+                        <div aria-hidden style={{ position: 'sticky', top: 0, height: 0, zIndex: 'var(--dt-z-header)' as unknown as number }}>
+                            <GridRefreshIndicator className={dataTableClasses.refreshIndicator} />
+                        </div>
+                    ) : null}
                     {!listViewActive && !loading && topRows.length ? (
                         // Parks just under the always-sticky header.
-                        <GridPinnedTopBand role="rowgroup" style={{ top: 'var(--dt-header-height)' }}>
+                        <GridPinnedTopBand role="rowgroup" data-rows="" className={dataTableClasses.pinnedTopBand} style={{ top: 'var(--dt-header-height)' }}>
                             {renderPinnedBand(topRows, 0)}
                         </GridPinnedTopBand>
                     ) : null}
-                    <BodySlot {...bodySlotProps.rest} role="rowgroup" data-paint-rows={paintRows ? '' : undefined} className={bodySlotProps.className} style={bodySlotProps.style} sx={bodySlotProps.sx}>{renderBody()}</BodySlot>
+                    <BodySlot {...bodySlotProps.rest} role="rowgroup" data-rows="" data-paint-rows={paintRows ? '' : undefined} className={joinClassNames(dataTableClasses.body, bodySlotProps.className)} style={bodySlotProps.style} sx={bodySlotProps.sx}>{renderBody()}</BodySlot>
                     {!listViewActive && !loading && bottomRows.length ? (
                         // Parks above the aggregation footer (when present), else at the viewport bottom.
-                        <GridPinnedBottomBand role="rowgroup" style={{ bottom: showAggregation ? 'var(--dt-row-height)' : 0 }}>
+                        <GridPinnedBottomBand role="rowgroup" data-rows="" className={dataTableClasses.pinnedBottomBand} style={{ bottom: showAggregation ? 'var(--dt-row-height)' : 0 }}>
                             {renderPinnedBand(bottomRows, topCount + rows.length)}
                         </GridPinnedBottomBand>
                     ) : null}

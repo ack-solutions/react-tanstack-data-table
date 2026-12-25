@@ -16,6 +16,49 @@ format: each release groups changes as **Added** (new features), **Changed** (be
 
 ---
 
+## [2.6.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.6.0) — 2026-12-25
+
+Seven fixes and six optional features from [#32–#44](https://github.com/ack-solutions/react-tanstack-data-table/issues?q=is%3Aissue).
+The new props are off by default.
+
+### Added
+
+- **Keep the rows while loading** (`keepRowsWhileLoading`): the old rows stay, faded, with a thin line under
+  the headings, instead of skeletons. Tokens `--dt-refresh-color`, `--dt-refresh-opacity`; `styleOverrides.refreshIndicator` ([#37](https://github.com/ack-solutions/react-tanstack-data-table/issues/37)).
+- **Never cut off a heading** (`fitHeadings`, on the grid or a column): a column is at least as wide as its
+  title and the controls beside it, measured on screen ([#41](https://github.com/ack-solutions/react-tanstack-data-table/issues/41)).
+- **Stable class names** in production, `MuiTanstackDataGrid-<part>`, exported as `dataTableClasses`, and state
+  classes on the root: `loading`, `refreshing`, `empty`, `loadError` ([#38](https://github.com/ack-solutions/react-tanstack-data-table/issues/38)).
+- `toolbarOverflow={{ keep, belowWidth }}`: the More menu only under that grid width. `footerCompact="label"`:
+  the narrow footer keeps the page-size select ([#42](https://github.com/ack-solutions/react-tanstack-data-table/issues/42)).
+- `aria-label` and `aria-labelledby` name the grid ([#36](https://github.com/ack-solutions/react-tanstack-data-table/issues/36)).
+
+### Changed
+
+- A changed `defaultDensity` is followed until the user picks another density; before, only the first value
+  counted ([#39](https://github.com/ack-solutions/react-tanstack-data-table/issues/39)).
+- Filter rules always carry `columnType`, filled in from the column definition; one set by the app is kept
+  ([#40](https://github.com/ack-solutions/react-tanstack-data-table/issues/40)).
+- The "No rows", load error and custom loading messages are now a `gridcell` inside a plain `row`. The
+  `slotProps`, `styleOverrides` and class stay on the element around the message.
+
+### Fixed
+
+- Types were missing under `moduleResolution: "nodenext"` / `"node16"` ([#32](https://github.com/ack-solutions/react-tanstack-data-table/issues/32)).
+- The empty, error and custom loading messages are centred in the visible width, also after a sideways
+  scroll ([#33](https://github.com/ack-solutions/react-tanstack-data-table/issues/33)).
+- Server data: a screen reader heard the old page's row count after a filter. The count now waits for the
+  answer and is the server's total. Locale key `announceResultsUpdated` ([#34](https://github.com/ack-solutions/react-tanstack-data-table/issues/34)).
+- A right-aligned heading ends where its values end (the sort arrow and ⋮ come before the title), and with
+  `expandPlacement="first-cell"` the first heading starts where the values start ([#35](https://github.com/ack-solutions/react-tanstack-data-table/issues/35)).
+- `aria-busy` while loading, skeleton rows hidden from assistive technology, and an empty result is announced
+  ([#36](https://github.com/ack-solutions/react-tanstack-data-table/issues/36)).
+- The selection checkboxes had `aria-checked` on an element with no role; a half-ticked one is now really
+  `indeterminate` ([#43](https://github.com/ack-solutions/react-tanstack-data-table/issues/43)).
+- A `size` or `minSize` changed in the column definitions is drawn at once ([#44](https://github.com/ack-solutions/react-tanstack-data-table/issues/44)).
+
+---
+
 ## [2.5.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.5.0) — 2026-12-21
 
 Five optional features for long lists that apps used to build around the grid

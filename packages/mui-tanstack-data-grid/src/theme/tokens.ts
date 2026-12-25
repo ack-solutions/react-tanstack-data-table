@@ -71,6 +71,9 @@ export const DT_VARS = {
     focusRing: '--dt-focus-ring',
     bulkBarBg: '--dt-bulkbar-bg',
     bulkBarFg: '--dt-bulkbar-fg',
+    /** `keepRowsWhileLoading`: the moving line under the headings, and how far the old rows fade. */
+    refreshColor: '--dt-refresh-color',
+    refreshOpacity: '--dt-refresh-opacity',
     rowHeight: '--dt-row-height',
     headerHeight: '--dt-header-height',
     cellPaddingX: '--dt-cell-padding-x',

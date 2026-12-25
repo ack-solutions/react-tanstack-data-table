@@ -54,6 +54,13 @@ declare module '@tanstack/react-table' {
     }
 }
 
+/** A rule moved to another column loses its old `columnType`; the grid fills in the new column's. */
+const updateRule = (rule: ColumnFilterRule, updates: Partial<ColumnFilterRule>): ColumnFilterRule => {
+    const next = { ...rule, ...updates };
+    if (updates.columnId !== undefined && updates.columnId !== rule.columnId && updates.columnType === undefined) delete next.columnType;
+    return next;
+};
+
 const makeFilterId = () => `filter_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
 export const ColumnFilterFeature: TableFeature = {
@@ -89,7 +96,7 @@ export const ColumnFilterFeature: TableFeature = {
             if (!table.options.enableAdvanceColumnFilter) return;
             table.setColumnFilterState((old: ColumnFilterState) => ({
                 ...old,
-                pendingFilters: old.pendingFilters.map((f: ColumnFilterRule) => (f.id === filterId ? { ...f, ...updates } : f)),
+                pendingFilters: old.pendingFilters.map((f: ColumnFilterRule) => (f.id === filterId ? updateRule(f, updates) : f)),
             }));
         };
 
@@ -140,7 +147,7 @@ export const ColumnFilterFeature: TableFeature = {
             if (!table.options.enableAdvanceColumnFilter) return;
             table.setColumnFilterState((old: ColumnFilterState) => ({
                 ...old,
-                filters: old.filters.map((f: ColumnFilterRule) => (f.id === filterId ? { ...f, ...updates } : f)),
+                filters: old.filters.map((f: ColumnFilterRule) => (f.id === filterId ? updateRule(f, updates) : f)),
             }));
         };
 

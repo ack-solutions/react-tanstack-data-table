@@ -59,6 +59,15 @@ export const createActionsColumn = <T extends Record<string, any>>(
     };
 };
 
+/**
+ * MUI's `indeterminate` is only drawn. The `<input>` itself has to say it too, or a screen
+ * reader hears a half-ticked box as "not checked" (`aria-checked` isn't allowed on a native
+ * checkbox, nor on MUI's wrapper, which has no role).
+ */
+const mixedRef = (mixed: boolean) => (el: HTMLInputElement | null) => {
+    if (el) el.indeterminate = mixed;
+};
+
 /** Auto-generated checkbox selection column, driven by the SelectionFeature. */
 export const createSelectionColumn = <T extends Record<string, any>>(
     config: Partial<DataTableColumn<T>> & SelectionColumnConfig,
@@ -95,8 +104,7 @@ export const createSelectionColumn = <T extends Record<string, any>>(
             size: 'small',
             sx: { p: 0 },
             tabIndex: -1, // roving tabindex lives on the cell; Enter activates this
-            'aria-checked': allSelected ? 'true' : someSelected ? 'mixed' : 'false',
-            ...checkboxInputProps({ 'aria-label': selectAllLabel }),
+            ...checkboxInputProps({ 'aria-label': selectAllLabel, ref: mixedRef(someSelected && !allSelected) }),
         });
     },
     cell: ({ row, table }) => {
@@ -114,8 +122,7 @@ export const createSelectionColumn = <T extends Record<string, any>>(
                 size: 'small',
                 sx: { p: 0 },
                 tabIndex: -1,
-                'aria-checked': all ? 'true' : selected > 0 ? 'mixed' : 'false',
-                ...checkboxInputProps({ 'aria-label': selectGroupLabel }),
+                ...checkboxInputProps({ 'aria-label': selectGroupLabel, ref: mixedRef(selected > 0 && !all) }),
             });
         }
         const rowId = row.id;
@@ -133,7 +140,6 @@ export const createSelectionColumn = <T extends Record<string, any>>(
             size: 'small',
             sx: { p: 0, opacity: canSelect ? 1 : 0.5 },
             tabIndex: -1,
-            'aria-checked': checked ? 'true' : 'false',
             ...checkboxInputProps({ 'aria-label': selectRowLabel }),
         });
     },

@@ -85,6 +85,8 @@ export interface DataTableColumnOptions<TData extends RowData, TValue extends Ce
      * Columns panel shows the column as needing more room.
      */
     minGridWidth?: number;
+    /** Overrides the grid's `fitHeadings` for this column: at least as wide as its whole heading. */
+    fitHeadings?: boolean;
     /**
      * Grouped by this column, the group with no value (undefined, null or empty text) stays after
      * the other groups of its level, whatever the sort. Its row still says what the column's

@@ -49,7 +49,7 @@ The grid below is the same one, rendered under that theme:
 `styleOverrides` takes one key per part of the grid: `root`, `toolbar`, `bulkActionsToolbar`, `scroller`,
 `grid`, `header`, `headerRow`, `headerCell`, `body`, `row`, `cell`, `cellContent`, `listItem`,
 `pinnedTopBand`, `pinnedBottomBand`, `detailPanel`, `footerRow`, `footer`, `pagination`, `loadingOverlay`,
-`noRowsOverlay`, `errorOverlay` and `filterChips`, plus `columnsPanel` and `filterPanel` for the standalone
+`noRowsOverlay`, `errorOverlay`, `refreshIndicator` and `filterChips`, plus `columnsPanel` and `filterPanel` for the standalone
 [Columns](/components/columns-panel) and [Filter](/components/filter-panel) panels.
 
 ### Section variants
@@ -129,6 +129,7 @@ rounded corners — so you don't need to wrap it in your own `<Paper>`. Drop the
 | `--dt-resize-handle` | `palette.primary.main` (resize handle, drop target, editing ring) |
 | `--dt-focus-ring` | the keyboard focus ring on cells, headers and filter chips. `palette.primary.main` when it has 3:1 contrast with the grid's surfaces (the paper and the primary tints), else a darker shade (light scheme) or lighter shade (dark scheme) of it, so a light primary such as orange or yellow still gives a visible ring. Set it with `palette.tanstackDataGrid.focusRing` or the token. |
 | `--dt-z-header` / `--dt-z-pinned` / `--dt-z-row-pinned` | `3` / `2` / `4` — stacking of the sticky header, pinned columns, and pinned row bands |
+| `--dt-refresh-color` / `--dt-refresh-opacity` | `palette.primary.main` / `0.5` — the line under the headings and the fade of the old rows with [`keepRowsWhileLoading`](/features/server-side#keep-the-rows-while-loading-keeprowswhileloading) |
 | `--dt-font-size` | density preset |
 | `--dt-radius` | `theme.shape.borderRadius` (floored at 8px) |
 | `--dt-pinned-bg` / `--dt-pinned-shadow` | `palette.background.paper` / a soft black — pinned columns ([styling](/features/pinning#edge-shadow--styling)) |
@@ -197,6 +198,20 @@ never lose the grid's roles, refs, keyboard wiring, or `--dt-*` tokens, and you 
 
 To replace a part outright instead of styling it, pass a component to `slots.<key>` (`slots={{ noRowsOverlay: MyEmptyState }}`).
 
+### Class names for CSS and tests
+
+Every part also has a stable class, `MuiTanstackDataGrid-<key>` with the same keys as `styleOverrides`, in
+development and production. Import them instead of typing them:
+
+```tsx
+import { dataTableClasses } from '@ackplus/mui-tanstack-data-grid';
+
+<Box sx={{ [`& .${dataTableClasses.headerCell}`]: { textTransform: 'uppercase' } }}>
+```
+
+The root also says what the rows area shows: `loading`, `refreshing` (`keepRowsWhileLoading`), `empty` or
+`loadError` (`.MuiTanstackDataGrid-empty`, …).
+
 ## 5. Dark mode
 
 The grid follows your theme's light/dark mode automatically — including the modern setup
@@ -251,4 +266,5 @@ Each part of the grid can be changed per grid (props), per part (slots / `slotPr
 | Pinned columns / rows | `pinnedShadow` | — | `root` (`[data-pinned]`), `pinnedTopBand`, `pinnedBottomBand` | `--dt-pinned-bg`, `--dt-pinned-shadow` |
 | Totals row, footer, pagination | `enableAggregation`, `rowsPerPageOptions` | `footer`, `pagination` | `footerRow`, `footer`, `pagination` | header tokens |
 | Overlays | — | `noRowsOverlay`, `loadingOverlay`, `errorOverlay` | same keys | — |
+| Loading with the rows kept | `keepRowsWhileLoading` | — | `refreshIndicator` | `--dt-refresh-color`, `--dt-refresh-opacity` |
 | Panels | — | `GridColumnsPanel` / `GridFilterPanel` props | `columnsPanel`, `filterPanel` | — |

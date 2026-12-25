@@ -51,6 +51,8 @@ export interface ColumnMenuProps<T extends Record<string, any>> {
     enableColumnsPanel?: boolean;
     /** Laid over the end of the heading, taking no room (`columnMenuOverlay`). */
     overlay?: boolean;
+    /** The heading is right-aligned: its controls sit before the title, so the overlay goes there too. */
+    atStart?: boolean;
     /**
      * Whether the built-in **Filter** panel exists to open (grid-view computes this from
      * `enableColumnFilter` AND no custom `slots.columnFilterControl`). Gates the "Filter" item.
@@ -71,6 +73,7 @@ export function ColumnMenu<T extends Record<string, any>>({
     enableRowGrouping,
     icon,
     overlay = false,
+    atStart = false,
 }: ColumnMenuProps<T>): ReactElement | null {
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
     const locale = useLocaleText();
@@ -248,7 +251,7 @@ export function ColumnMenu<T extends Record<string, any>>({
                     position: 'absolute',
                     top: '50%',
                     transform: 'translateY(-50%)',
-                    insetInlineEnd: 6,
+                    ...(atStart ? { insetInlineStart: 6 } : { insetInlineEnd: 6 }),
                     zIndex: 1,
                     borderRadius: '50%',
                     backgroundColor: 'var(--dt-header-bg)',

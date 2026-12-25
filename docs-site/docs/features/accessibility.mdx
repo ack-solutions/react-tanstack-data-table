@@ -33,7 +33,23 @@ is one. Try it — click a cell below and use the arrow keys:
 A visually-hidden `aria-live="polite"` region announces **sort, filter, page, and selection** changes to
 screen-reader users. With [filter chips](/features/filtering#active-filter-chips) on, adding or removing a
 chip is announced too ("2 filters applied"). Announcement strings are localizable via `localeText`
-(`announceSort`, `announceFilteredRows`, `announceFilterChips`, `announcePage`, `selectedRows`).
+(`announceSort`, `announceFilteredRows`, `announceResultsUpdated`, `announceFilterChips`, `announcePage`,
+`selectedRows`).
+
+With server data the count after a filter waits for the answer and is the server's total. When you give no
+`rowCount` there is no number to say, so it is "Results updated". A search or a load that finds nothing
+says the empty message. While rows are read the grid has `aria-busy="true"` and the skeleton rows are
+hidden from assistive technology.
+
+### Name the grid
+
+Give the grid a name, so a screen reader can say which table it is:
+
+```tsx
+<h2 id="invoices">Invoices</h2>
+<DataTable aria-labelledby="invoices" … />
+<DataTable aria-label="Invoices" … />
+```
 
 The **focus ring** (`--dt-focus-ring`) keeps 3:1 contrast with the grid's surfaces for any primary colour,
 in light and dark (WCAG 2.2, 1.4.11). See [Theming: design tokens](/theming#3-design-tokens-css-variables).

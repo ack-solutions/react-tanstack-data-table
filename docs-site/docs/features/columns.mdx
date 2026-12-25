@@ -232,6 +232,21 @@ The ⋮ beside each heading takes about 30px of every column even while it is hi
 on hover or focus (and while its menu is open or its column is filtered). A column can then be as narrow
 as its title and sort arrow.
 
+### Never cut off a heading (`fitHeadings`)
+
+A narrow column shortens its heading to "Outstan…". With `fitHeadings` no column gets narrower than its
+whole title plus the controls beside it (sort arrow and ⋮), measured on screen, so it is right for your
+font, density and language.
+
+```tsx
+<DataTable fitHeadings … />
+{ accessorKey: 'notes', header: 'Internal notes', fitHeadings: false } // or per column
+```
+
+It works as a floor under `minSize`: a larger `minSize` stays, a `maxSize` still wins, resizing and
+Autosize stop at it, and it is never saved with the layout. Only plain-text headings are measured; for a
+heading that is a component set `minSize` yourself. Columns with `wrapText` wrap their heading instead.
+
 ### The menu's Filter under your own filter control (`columnMenuFilter`)
 
 The column menu offers **Filter** while the built-in filter control is shown. A `slots.columnFilterControl`

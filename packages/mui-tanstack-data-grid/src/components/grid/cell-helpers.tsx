@@ -7,6 +7,19 @@ import { memo, type CSSProperties, type ReactNode } from 'react';
 
 import { DEFAULT_ACTIONS_COLUMN_ID, DEFAULT_EXPAND_COLUMN_ID, DEFAULT_SELECTION_COLUMN_ID } from '../../types/column.types';
 
+/** Read out, not shown. */
+export const srOnly = {
+    position: 'absolute',
+    width: '1px',
+    height: '1px',
+    padding: 0,
+    margin: '-1px',
+    overflow: 'hidden',
+    clip: 'rect(0 0 0 0)',
+    whiteSpace: 'nowrap',
+    border: 0,
+} as const;
+
 export function getAlign<T extends Record<string, any>>(column: ColumnOf<T, any>): 'left' | 'center' | 'right' {
     return (column.columnDef as any).align ?? 'left';
 }

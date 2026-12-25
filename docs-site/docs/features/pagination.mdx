@@ -34,7 +34,8 @@ hide the selector. Replace the whole footer with `slots.pagination`.
 ```
 
 On a narrow grid, `footerCompactBelowWidth={600}` drops "Rows per page" (the label and the select) below
-600 px of grid width and keeps the range and the arrows.
+600 px of grid width and keeps the range and the arrows. Add `footerCompact="label"` to drop only the words
+and keep the select, so the page size can still be changed.
 
 ## Props
 
@@ -44,6 +45,7 @@ On a narrow grid, `footerCompactBelowWidth={600}` drops "Rows per page" (the lab
 | `paginationMode` | `'client' \| 'server'` | `'client'` | Paginate locally or on the server. |
 | `rowsPerPageOptions` | `number[]` | `[5,10,25,50,100]` | Page-size choices (`[]` hides the selector). |
 | `footerCompactBelowWidth` | `number` | — | Below this grid width, no "Rows per page". |
+| `footerCompact` | `'range' \| 'label'` | `'range'` | Drop the label and the select, or only the label. |
 | `backToTop` | `boolean \| { threshold? }` | — | A "Back to top" button in the footer ([Layout](/features/layout#back-to-top--backtotop)). |
 | `rowCount` | `number` | — | Server total row count (server mode). |
 | `onPaginationChange` | `(pagination) => void` | — | Page index/size changed. |

@@ -62,6 +62,8 @@ export type ToolbarOverflowControl = 'columns' | 'density' | 'export' | 'refresh
 export interface ToolbarOverflow {
     /** Controls that stay in the toolbar. Search, filters, views and layout always stay. Default `[]`. */
     keep?: ToolbarOverflowControl[];
+    /** Only while the grid is narrower than this (px). Without it the More menu is always used. */
+    belowWidth?: number;
 }
 
 /** How the toolbar's quick search shows: an always-visible field, or an icon that expands (2.0). */
@@ -400,6 +402,14 @@ export interface DataTableProps<T extends Record<string, any>> {
      */
     columnMenuOverlay?: boolean;
     /**
+     * Never cut off a heading: each column is at least as wide as its title and the controls beside
+     * it (sort arrow, ⋮ menu), measured on screen. It raises a smaller `minSize` and never lowers
+     * one; resizing and Autosize stop there too, a `maxSize` still wins, and nothing is saved.
+     * Only plain-text headings are measured; `wrapText` columns wrap instead. A column's own
+     * `fitHeadings` overrides this. Default `false`.
+     */
+    fitHeadings?: boolean;
+    /**
      * When the column menu offers **Filter**. `'auto'` (default): only while the built-in filter
      * control is shown (a `slots.columnFilterControl` hides it, as the replacement may not open a
      * panel). `'always'`: whenever filtering is on; the item calls `api.filtering.openColumnFilter`,
@@ -527,6 +537,12 @@ export interface DataTableProps<T extends Record<string, any>> {
     rowsPerPageOptions?: number[];
     /** Below this grid width (px) the footer drops "Rows per page" (label and select) and keeps the range and arrows. */
     footerCompactBelowWidth?: number;
+    /**
+     * What that narrow footer drops: `'range'` (default) the "Rows per page" label and its select,
+     * `'label'` only the words, so the page size can still be changed (the select keeps its
+     * accessible name). Does nothing without `footerCompactBelowWidth`.
+     */
+    footerCompact?: 'range' | 'label';
 
     // ── Clipboard ─────────────────────────────────────────────────────────
     /** Show a "Copy" action in the bulk-actions bar (also available via `apiRef.clipboard`). */
@@ -569,7 +585,10 @@ export interface DataTableProps<T extends Record<string, any>> {
      * use {@link defaultDensity} (or `initialState.density`) instead.
      */
     density?: DataTableDensity;
-    /** **Uncontrolled** initial density; the density selector can still change it. */
+    /**
+     * **Uncontrolled** density; the density selector can still change it. When this value changes
+     * later, the grid follows it until the user has picked another density.
+     */
     defaultDensity?: DataTableDensity;
     hover?: boolean;
     striped?: boolean;
@@ -649,7 +668,7 @@ export interface DataTableProps<T extends Record<string, any>> {
     /**
      * Puts the built-in controls (Columns, Density, Export, Refresh, Reset, the list toggle) under
      * one More (⋮) menu, except those in `keep`; each item opens what its button opens. For a
-     * narrow grid: the app turns it on by the grid's width. A control a slot replaces stays.
+     * narrow grid: `belowWidth` turns it on by the grid's own width. A control a slot replaces stays.
      */
     toolbarOverflow?: ToolbarOverflow;
     /**
@@ -685,7 +704,14 @@ export interface DataTableProps<T extends Record<string, any>> {
     enableTableSizeControl?: boolean;
 
     // ── Loading / empty ───────────────────────────────────────────────────
+    /** Rows are being read: skeleton rows (or `slots.loadingOverlay`) replace the body. */
     loading?: boolean;
+    /**
+     * While new rows are read, keep the old ones on screen, faded, with a thin moving line under the
+     * headings, instead of skeletons, so nothing jumps. Follows `loading` and the grid's own
+     * `onFetchData` reads. With no rows yet the skeletons show. Default `false`.
+     */
+    keepRowsWhileLoading?: boolean;
     noRowsMessage?: string | ReactNode;
     skeletonRows?: number;
     /** @deprecated Renamed to `noRowsMessage`. */
@@ -699,6 +725,10 @@ export interface DataTableProps<T extends Record<string, any>> {
     /** Per-instance style overrides on the root. */
     sx?: Record<string, any>;
     className?: string;
+    /** Accessible name of the grid (put on the `role="grid"` element). */
+    'aria-label'?: string;
+    /** Id of the element that names the grid, such as the heading above it. */
+    'aria-labelledby'?: string;
 
     // ── Debug ─────────────────────────────────────────────────────────────
     logging?: boolean | DataTableLoggingOptions;

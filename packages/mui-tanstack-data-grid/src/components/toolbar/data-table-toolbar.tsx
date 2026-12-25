@@ -45,6 +45,7 @@ import {
     SearchFeatherIcon,
 } from '../icons';
 import { GridToolbar } from '../grid/styled';
+import { dataTableClasses } from '../../theme/classes';
 import { ColumnFilterControl } from './column-filter-control';
 import { ColumnsPanel } from './columns-panel';
 import { LayoutControl } from './layout-control';
@@ -486,14 +487,14 @@ export function DataTableToolbar<T extends Record<string, any>>(props: DataTable
             extraFilter: extraFilterEl,
         };
         return (
-            <GridToolbar {...tbDomProps} className={joinClassNames(tb.className)} style={tb.style} sx={mergeSx(tb.sx)}>
+            <GridToolbar {...tbDomProps} className={joinClassNames(dataTableClasses.toolbar, tb.className)} style={tb.style} sx={mergeSx(tb.sx)}>
                 {renderToolbar(controls)}
             </GridToolbar>
         );
     }
 
     return (
-        <GridToolbar {...tbDomProps} className={joinClassNames(tb.className)} style={tb.style} sx={mergeSx(tb.sx)}>
+        <GridToolbar {...tbDomProps} className={joinClassNames(dataTableClasses.toolbar, tb.className)} style={tb.style} sx={mergeSx(tb.sx)}>
             {/* All built-in tools left-aligned in a stable order (search first, then
                 the column/data controls) — matching the MUI DataGrid toolbar. Only the
                 caller's `extraFilter` slot is pushed to the trailing edge. */}

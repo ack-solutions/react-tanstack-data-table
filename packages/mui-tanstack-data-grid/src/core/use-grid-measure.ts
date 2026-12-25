@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
 import type { DataTableFillHeight } from '../types/data-table.types';
 import { gridRootOf, scrollingAncestor } from '../utils/grid-scroll';
 
-const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+export const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 /** The scroller's width in px while `enabled` (else `null`). */
 export function useGridWidth(containerRef: RefObject<HTMLElement | null>, enabled: boolean): number | null {

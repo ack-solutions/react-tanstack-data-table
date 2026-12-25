@@ -278,6 +278,29 @@ export function PaginationDemo() {
     return <DataTable columns={columns} data={makeUsers(48)} enablePagination initialState={page5} />;
 }
 
+export function KeepRowsDemo() {
+    const all = useMemo(() => makeUsers(60), []);
+    return (
+        <DataTable
+            columns={columns}
+            dataMode="server"
+            enablePagination
+            keepRowsWhileLoading
+            initialState={page5}
+            aria-label="Users"
+            onFetchData={async ({ pagination, sorting }) => {
+                await new Promise((resolve) => setTimeout(resolve, 1200)); // a slow server
+                const { pageIndex, pageSize } = pagination ?? { pageIndex: 0, pageSize: 5 };
+                const sort = sorting?.[0];
+                const rows = sort
+                    ? [...all].sort((a: any, b: any) => String(a[sort.id]).localeCompare(String(b[sort.id])) * (sort.desc ? -1 : 1))
+                    : all;
+                return { data: rows.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize), total: all.length };
+            }}
+        />
+    );
+}
+
 export function SelectionDemo() {
     return (
         <DataTable
