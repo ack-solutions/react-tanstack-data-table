@@ -222,7 +222,8 @@ window.
 ```
 
 It is never saved as hidden: visibility callbacks, persistence, saved views and Reset do not see it, and
-the Columns panel marks it "Needs a wider grid" (`localeText.columnNeedsRoom`).
+the Columns panel marks it "Needs a wider grid" (`localeText.columnNeedsRoom`). CSV, Excel and Copy still
+include it, so a file has the same columns whatever the width.
 `apiRef.current.columnVisibility.isHiddenForRoom(id)` tells whether it is stepped aside now.
 
 ### A column menu that takes no room (`columnMenuOverlay`)

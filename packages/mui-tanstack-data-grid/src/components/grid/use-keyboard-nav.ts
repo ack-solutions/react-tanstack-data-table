@@ -26,6 +26,8 @@ export interface KeyboardNavOptions {
     pageSize?: number;
     /** Called when Enter/F2 activates an editable focused data cell (col → columnId via the view). */
     onActivate?: (cell: FocusedCell) => void;
+    /** Space on a focused cell. Returns whether it did something (else the browser scrolls). */
+    onToggle?: (cell: FocusedCell) => boolean;
     enabled?: boolean;
 }
 
@@ -39,7 +41,7 @@ export interface KeyboardNav {
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
 
 export function useKeyboardNav(opts: KeyboardNavOptions): KeyboardNav {
-    const { rowCount, colCount, minRow = 0, containerRef, scrollToRow, pageSize = 10, onActivate, enabled = true } = opts;
+    const { rowCount, colCount, minRow = 0, containerRef, scrollToRow, pageSize = 10, onActivate, onToggle, enabled = true } = opts;
     const [focused, setFocusedState] = useState<FocusedCell>({ row: minRow, col: 0 });
     const moveByKeyRef = useRef(false);
     const maxRow = rowCount; // header(0) + data rows (or, in list view, minRow=1 → data only)
@@ -79,12 +81,17 @@ export function useKeyboardNav(opts: KeyboardNavOptions): KeyboardNav {
     const onKeyDown = useCallback((e: KeyboardEvent<HTMLElement>) => {
         if (!enabled) return;
         const target = e.target as HTMLElement;
+        const container = containerRef.current;
+        // Only keys pressed in THIS grid's own cells. React also sends here what happens in a popup
+        // opened from a cell (the column menu, row actions) and in a grid inside a detail panel.
+        if (!container?.contains(target) || target.closest('[role="grid"], [role="treegrid"]') !== container) return;
         // Don't hijack arrows/Home/End while typing in an editor or interacting with a native control.
         const tag = target?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
         // Derive the current position from the actually-focused cell (robust to click-focus
         // not having synced React state yet), falling back to the roving state.
         const cellEl = target?.closest?.('[data-r][data-c]') as HTMLElement | null;
+        if (!cellEl && target !== container) return; // a detail panel's or a message's own controls
         const row = cellEl ? Number(cellEl.getAttribute('data-r')) : safe.row;
         const col = cellEl ? Number(cellEl.getAttribute('data-c')) : safe.col;
         let next: FocusedCell | null = null;
@@ -97,7 +104,13 @@ export function useKeyboardNav(opts: KeyboardNavOptions): KeyboardNav {
             case 'End': next = e.ctrlKey ? { row: maxRow, col: maxCol } : { row, col: maxCol }; break;
             case 'PageDown': next = { row: clamp(row + pageSize, minRow, maxRow), col }; break;
             case 'PageUp': next = { row: clamp(row - pageSize, minRow, maxRow), col }; break;
+            case ' ':
+                if (target === cellEl && onToggle?.({ row, col })) e.preventDefault();
+                return;
             case 'Enter':
+                // A button or link inside the cell has the focus: Enter is its own.
+                if (target !== cellEl && target.closest('button, a[href], [role="button"], [role="checkbox"]')) return;
+            // falls through
             case 'F2':
                 if (onActivate) { onActivate({ row, col }); e.preventDefault(); }
                 return;
@@ -108,7 +121,7 @@ export function useKeyboardNav(opts: KeyboardNavOptions): KeyboardNav {
             e.preventDefault();
             focusCell(next.row, next.col, true);
         }
-    }, [enabled, safe.row, safe.col, maxRow, maxCol, pageSize, onActivate, focusCell]);
+    }, [enabled, safe.row, safe.col, maxRow, maxCol, pageSize, onActivate, onToggle, containerRef, focusCell]);
 
     const isFocused = useCallback((r: number, c: number) => safe.row === r && safe.col === c, [safe.row, safe.col]);
 

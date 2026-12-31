@@ -106,7 +106,11 @@ How it behaves:
   that still makes **one** `onFetchData` call.
 - **Keyboard and screen readers:** each chip is two buttons ("Edit filter: Status equals Active", "Remove
   filter: …"); Escape closes the edit popover and returns focus to the chip; after a remove, focus moves to
-  the next chip, or to the Filter button when the strip is empty. The grid announces the new row count.
+  the next chip, or to the Filter button when the strip is empty (into the grid if there is no such button).
+  Enter in a value box applies the filter. The grid announces the new row count.
+- **Values** read as the column's type: "Dec 25, 2026", "Active". A date uses the column's `valueFormatter`
+  when it has one (called with no `row`). For full control, or when the column formats in `cell`, set
+  `filterValueFormatter: (value, rule) => string` on the column.
 - **Customise:** replace the strip with `slots.filterChips` (it receives `filters`, `logic`,
   `externalFilters` and `api`), style it with `slotProps.filterChips` or `styleOverrides.filterChips`, and
   translate it with the `filterChips…` locale keys. To show the chips somewhere else on the page, use

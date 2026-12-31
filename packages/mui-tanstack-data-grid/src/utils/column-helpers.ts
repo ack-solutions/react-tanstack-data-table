@@ -1,5 +1,5 @@
 import type { ColumnFilterRule, ColumnFilterState } from '../types/filter.types';
-import type { ColumnDef, ColumnOf } from '../types/tanstack.types';
+import type { ColumnDef, ColumnOf, TableOf } from '../types/tanstack.types';
 import dayjs from 'dayjs';
 
 import { toGroupAggregationFn } from './aggregation';
@@ -122,6 +122,16 @@ export function withIdsDeep<T extends Record<string, any>>(cols: ColumnDef<T, an
         id: c.id ?? (c as any).accessorKey ?? `col_${i}`,
         ...(Array.isArray((c as any).columns) && { columns: withIdsDeep((c as any).columns) }),
     }));
+}
+
+/**
+ * The columns a file or a copy holds: the visible ones, plus those hidden only because the grid is
+ * too narrow for them, so the result never depends on the window's width.
+ */
+export function getExportLeafColumns<T extends Record<string, any>>(table: TableOf<T>): ColumnOf<T, any>[] {
+    if (!table.options?.gridRoomHidden?.length) return table.getVisibleLeafColumns();
+    const noRoom = new Set(table.options.gridRoomHidden);
+    return table.getAllLeafColumns().filter((c) => c.getIsVisible() || noRoom.has(c.id));
 }
 
 /** Every leaf column's `type` by column id (`'text'` when it has none). */

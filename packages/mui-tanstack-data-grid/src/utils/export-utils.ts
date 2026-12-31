@@ -8,6 +8,7 @@
 import type { TableOf } from '../types/tanstack.types';
 import type { SelectionState } from '../types/selection.types';
 import type { ExcelWriter, ExportPhase, ServerExportResult } from '../types/export.types';
+import { getExportLeafColumns } from './column-helpers';
 import { writeXlsxBytes } from './export/serialize';
 
 export interface ExportOptions {
@@ -139,7 +140,7 @@ export async function exportClientData<TData extends Record<string, any>>(table:
         const rowsToExport = selectedRows.length > 0 ? selectedRows : table.getFilteredRowModel().rows;
 
         const exportData: Record<string, any>[] = [];
-        const visibleColumns = table.getVisibleLeafColumns().filter((col) => col.columnDef.hideInExport !== true);
+        const visibleColumns = getExportLeafColumns(table).filter((col) => col.columnDef.hideInExport !== true);
 
         for (let index = 0; index < rowsToExport.length; index++) {
             throwIfExportCancelled(signal);
@@ -152,7 +153,7 @@ export async function exportClientData<TData extends Record<string, any>>(table:
             for (const column of visibleColumns) {
                 const columnDef = column.columnDef;
                 const header = resolveExportHeader(columnDef, column.id);
-                const cell = row.getVisibleCells().find((c) => c.column.id === column.id);
+                const cell = row.getAllCells().find((c) => c.column.id === column.id);
                 const baseValue = cell ? cell.getValue() : (row as any)?.original?.[column.id];
                 const transformedValue = applyExportFormatTransform(
                     columnDef,
@@ -271,7 +272,7 @@ export async function exportServerData<TData extends Record<string, any>>(table:
         }
         throwIfExportCancelled(signal);
 
-        const visibleColumns = table.getVisibleLeafColumns().filter((col) => col.getIsVisible() && col.columnDef.hideInExport !== true);
+        const visibleColumns = getExportLeafColumns(table).filter((col) => col.columnDef.hideInExport !== true);
         const exportData: Record<string, any>[] = [];
 
         for (let index = 0; index < allData.length; index++) {

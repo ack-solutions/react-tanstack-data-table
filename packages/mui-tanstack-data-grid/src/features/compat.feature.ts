@@ -7,11 +7,16 @@
  * `left` / `right` (v9 says `start` / `end`). It also carries the grid's column options
  * (`type`, `align`, `valueGetter`, …) in the ColumnDef type map (see types/column.types.ts).
  */
+import type { RefObject } from 'react';
 import type { RowData, TableFeature, TableFeatures, TableState_All } from '@tanstack/react-table';
 
 export interface CompatOptions {
     /** Whether `select` filters may list the data's distinct values (all data is local). */
     gridFacets?: boolean;
+    /** Columns hidden only because the grid is too narrow (`minGridWidth`). */
+    gridRoomHidden?: string[];
+    /** The grid's scroll box, for parts drawn outside the grid. */
+    gridContainer?: RefObject<HTMLElement | null>;
 }
 
 /** The state as the grid sees it: column pinning in 1.x's `left` / `right` terms. */

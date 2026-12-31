@@ -20,7 +20,7 @@ import type { DataTableExternalFilter } from '../../types/data-table.types';
 import type { DataTableLocaleText } from '../../types/locale.types';
 import { getColumnType, makeTypeCellFormatter } from '../../utils/column-helpers';
 import { FilterValueInput } from '../filters/filter-value-input';
-import { NO_VALUE_OPS, useFilterRules } from '../filters/filter-panel-content';
+import { isApplyKey, NO_VALUE_OPS, useFilterRules } from '../filters/filter-panel-content';
 import { GridFilterChipsRoot } from '../grid/styled';
 import { joinClassNames } from '../grid/slot-utils';
 import { dataTableClasses } from '../../theme/classes';
@@ -48,14 +48,33 @@ export interface DataTableFilterChipsProps<T extends Record<string, any> = Recor
 
 const columnLabel = (column: any): string => (typeof column?.columnDef?.header === 'string' ? column.columnDef.header : column?.id ?? '');
 
+/**
+ * A date the way the column shows it (`valueFormatter`), or undefined when that can't be used: a
+ * filter has no row, so a formatter that needs one is given up on. The day is passed as local
+ * midnight, because `new Date('2026-12-25')` is the day before in the Americas.
+ */
+function formatLikeCell(def: any, value: any): unknown {
+    if (typeof def?.valueFormatter !== 'function') return undefined;
+    try {
+        return def.valueFormatter({ value: /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? `${value}T00:00:00` : value, row: undefined });
+    } catch {
+        return undefined;
+    }
+}
+
 /** "Status equals Paid": the column header, the operator's label, then the value formatted by type. */
 export function filterChipLabel(rule: ColumnFilterRule, column: any, locale: DataTableLocaleText, operatorLabel: string): string {
     const head = `${columnLabel(column) || rule.columnId} ${operatorLabel}`;
     if (NO_VALUE_OPS.includes(rule.operator)) return head;
     const type = column ? getColumnType(column) : 'text';
     const format = makeTypeCellFormatter(column?.columnDef);
+    const def = column?.columnDef;
     const one = (v: any): string => {
         if (v === null || v === undefined || v === '') return '…';
+        const own = typeof def?.filterValueFormatter === 'function'
+            ? def.filterValueFormatter(v, rule)
+            : type === 'date' ? formatLikeCell(def, v) : undefined;
+        if (typeof own === 'string' || typeof own === 'number') return String(own);
         if (type === 'boolean') return v === true || v === 'true' ? locale.booleanTrue : v === false || v === 'false' ? locale.booleanFalse : String(v);
         return String(format(v) ?? v);
     };
@@ -118,7 +137,7 @@ function ChipEditor(props: { table: any; locale: DataTableLocaleText; rule: Colu
     const operators = operatorsFor(rule.columnId);
     const needsValue = !NO_VALUE_OPS.includes(draft.operator);
     return (
-        <Stack spacing={1.5} sx={{ p: 2, width: 'min(360px, calc(100vw - 32px))', boxSizing: 'border-box' }}>
+        <Stack spacing={1.5} sx={{ p: 2, width: 'min(360px, calc(100vw - 32px))', boxSizing: 'border-box' }} onKeyDown={(e) => { if (isApplyKey(e)) { e.preventDefault(); onApply(draft); } }}>
             <Typography variant="subtitle2">{columnLabel(column) || rule.columnId}</Typography>
             <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
                 <FormControl size="small" sx={{ minWidth: 120 }}>
@@ -153,31 +172,41 @@ export function FilterChips<T extends Record<string, any>>(props: DataTableFilte
     const rtl = direction === 'rtl';
     const [editing, setEditing] = useState<{ id: string; anchor: HTMLElement } | null>(null);
     const rootRef = useRef<HTMLDivElement | null>(null);
-    // After a remove, where focus goes: the chip that took its place, else the previous one,
-    // else (the strip is gone) the toolbar's Filter button. Never <body>.
-    const focusAfterRemove = useRef<number | null>(null);
-    const gridRoot = useRef<Element | null>(null);
+    // After a remove, where focus goes: the chip that took its place, else the previous one, else
+    // (the strip is gone) the toolbar's Filter button, else the grid itself. Never <body>.
+    // `keys` are the chips being removed: an app may take its own filter away later (after a
+    // route change, a request), so the focus waits until they are gone.
+    const afterRemove = useRef<{ keys: string[]; index: number } | null>(null);
 
     const commit = (next: ColumnFilterRule[]) => {
         const cur: ColumnFilterState = table.getColumnFilterState?.() ?? { filters: [], logic: 'AND', pendingFilters: [], pendingLogic: 'AND' };
         api.filtering.setColumnFilters({ ...cur, filters: next, pendingFilters: next, pendingLogic: cur.logic }, true);
     };
     const removable = filters.length + externalFilters.filter((f) => f.onRemove).length;
-    const chipIndex = (key: string) => [...(rootRef.current?.querySelectorAll('[data-chip]') ?? [])].findIndex((el) => el.getAttribute('data-chip') === key);
+    const chipKeys = () => [...(rootRef.current?.querySelectorAll('[data-chip]') ?? [])].map((el) => el.getAttribute('data-chip')!);
     const remember = (key: string) => {
-        focusAfterRemove.current = chipIndex(key);
-        gridRoot.current = rootRef.current?.closest('[data-density]') ?? null;
+        afterRemove.current = { keys: [key], index: chipKeys().indexOf(key) };
     };
 
     useEffect(() => {
-        const index = focusAfterRemove.current;
-        if (index === null) return;
-        focusAfterRemove.current = null;
-        const buttons = [...(rootRef.current?.querySelectorAll<HTMLElement>('[data-chip]') ?? [])];
-        const target = buttons[Math.min(index, buttons.length - 1)];
-        const button = target?.querySelector<HTMLElement>('button') ?? rootRef.current?.querySelector<HTMLElement>('[data-clear-all]');
-        if (button) button.focus();
-        else gridRoot.current?.querySelector<HTMLElement>('[data-filter-button] button')?.focus();
+        const removed = afterRemove.current;
+        if (!removed) return;
+        const strip = rootRef.current;
+        // The user has gone on to something else: leave the focus there.
+        const active = document.activeElement;
+        if (active && active !== document.body && !strip?.contains(active)) { afterRemove.current = null; return; }
+        const left = chipKeys();
+        if (removed.keys.some((key) => left.includes(key))) return;
+        afterRemove.current = null;
+        const chips = [...(strip?.querySelectorAll<HTMLElement>('[data-chip]') ?? [])];
+        const button = chips[Math.min(removed.index, chips.length - 1)]?.querySelector<HTMLElement>('button')
+            ?? strip?.querySelector<HTMLElement>('[data-clear-all]');
+        if (button) { button.focus(); return; }
+        // Through the table, not the DOM: this strip may be placed outside the grid.
+        const box: HTMLElement | null | undefined = table.options.gridContainer?.current;
+        const target = box?.closest('[data-density]')?.querySelector<HTMLElement>('[data-filter-button] button')
+            ?? box?.querySelector<HTMLElement>('[data-r][data-c][tabindex="0"]');
+        target?.focus();
     });
 
     const editingRule = editing ? filters.find((f) => f.id === editing.id) : undefined;
@@ -245,8 +274,7 @@ export function FilterChips<T extends Record<string, any>>(props: DataTableFilte
                     onClick={() => {
                         // One handler, so React batches it into one render (one fetch in server
                         // mode). The grid's own rules first, then the app's external filters.
-                        focusAfterRemove.current = 0;
-                        gridRoot.current = rootRef.current?.closest('[data-density]') ?? null;
+                        afterRemove.current = { keys: [...filters.map((f) => f.id), ...externalFilters.filter((f) => f.onRemove).map((f) => `external:${f.id}`)], index: 0 };
                         if (filters.length) commit([]);
                         for (const ext of externalFilters) ext.onRemove?.();
                     }}

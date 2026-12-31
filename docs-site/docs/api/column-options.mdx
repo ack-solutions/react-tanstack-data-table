@@ -10,7 +10,7 @@ sidebar_label: Column options
 
 Columns are standard TanStack [`ColumnDef`](https://tanstack.com/table/latest/docs/guide/column-defs)s
 (`accessorKey`, `id`, `header`, `cell`, `size`, `minSize`, `maxSize`, `enableSorting`,
-`enableResizing`, …). The grid adds the 22 options below. Import `ColumnDef` from the grid
+`enableResizing`, …). The grid adds the 23 options below. Import `ColumnDef` from the grid
 so these options are typed:
 
 ```ts
@@ -44,4 +44,5 @@ const columns: ColumnDef<User, any>[] = [
 | `exportValue` | `(context: ColumnExportContext<TData, TValue>) => any` | Transform the raw value before it's formatted for export. |
 | `exportFormat` | `'auto' \| 'string' \| 'number' \| 'boolean' \| 'json' \| 'date' \| ((context: ColumnExportContext<TData, TValue>) => any)` | How the value is written to the file — a fixed format, or a function returning the value. |
 | `editComponent` | `ComponentType<DataTableEditComponentProps<TData, TValue>>` | A custom inline editor for this column's cells (needs `editable`). |
+| `filterValueFormatter` | `(value: any, rule: ColumnFilterRule) => string` | How a filter chip writes this column's filter value, e.g. a date in your own format. Without it a date uses the column's `valueFormatter` (with no `row`), and every other type its default. |
 | `filterComponent` | `ComponentType<ColumnInputProps<TData, TValue>>` | A custom value input for this column in the filter panel. |

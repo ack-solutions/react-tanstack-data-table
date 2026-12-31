@@ -16,6 +16,59 @@ format: each release groups changes as **Added** (new features), **Changed** (be
 
 ---
 
+## [2.7.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.7.0) — 2026-12-31
+
+Fixes for responsive columns, exports and the keyboard. No breaking changes: no export, prop or type was
+removed or changed, only added.
+
+### After updating: columns already saved as hidden
+
+Before 2.7.0 a column with `minGridWidth` could be stored as hidden after a visit on a narrow screen. The grid
+now keeps the two apart, but it can't tell such a stored value from a column the user hid on purpose, so
+**nothing is migrated automatically**. If a column is still missing on a wide screen:
+
+- **A user:** open **Columns** and press **Show all**, or the column's own eye button (that one needs a grid
+  wide enough for the column).
+- **The app, for one grid:** `apiRef.current.columnVisibility.showColumn('dueDate')`, or
+  `resetColumnVisibility()` to go back to `initialState`.
+- **The app, for everyone:** use a new `stateKey` (for example `users-v2`), or call
+  `clearPersistedState(stateKey)` once before the grid mounts. Both also forget the rest of that grid's stored
+  state, such as widths, sorting and filters.
+- **A saved view** made on a narrow screen: apply it on a wide one, show the column, then **Update current
+  view**. The same goes for a layout your backend stores.
+
+### Added
+
+- `filterValueFormatter` on a column: how a filter chip writes its value ([#46](https://github.com/ack-solutions/react-tanstack-data-table/issues/46)).
+
+### Changed
+
+- A date in a filter chip uses the column's `valueFormatter` when it has one, so it reads like the cells
+  ([#46](https://github.com/ack-solutions/react-tanstack-data-table/issues/46)).
+
+### Fixed
+
+- **A column that stepped aside for room (`minGridWidth`) could stay hidden for good.** A narrow visit stored
+  it as hidden by the person. The same wrong value was in `saveLayout()`, saved views and
+  `onDataStateChange` ([#47](https://github.com/ack-solutions/react-tanstack-data-table/issues/47)). A column that an earlier version already stored as hidden looks the
+  same as one hidden on purpose, see the steps above.
+- CSV, Excel and Copy left out columns hidden only for lack of room, so a file depended on the width of the
+  window ([#48](https://github.com/ack-solutions/react-tanstack-data-table/issues/48)).
+- Keyboard ([#46](https://github.com/ack-solutions/react-tanstack-data-table/issues/46)):
+  - Keys pressed in the column menu, in row actions or in a grid inside a detail panel no longer move the grid.
+  - Enter on a focused button inside a cell, a detail panel or the load error presses that button.
+  - Enter in a filter's value box applies the filter.
+  - Space ticks a row on its checkbox cell.
+  - After removing a filter chip, focus also lands in the right place when the app removes its own filter
+    later, when the Filter button is replaced, and with `<GridFilterChips>` outside the grid.
+
+### Docs
+
+- [Keep the view in the page address](/resources/state#keep-the-view-in-the-page-address): shareable links
+  and the Back button ([#45](https://github.com/ack-solutions/react-tanstack-data-table/issues/45)).
+
+---
+
 ## [2.6.0](https://www.npmjs.com/package/@ackplus/mui-tanstack-data-grid/v/2.6.0) — 2026-12-25
 
 Seven fixes and six optional features from [#32–#44](https://github.com/ack-solutions/react-tanstack-data-table/issues?q=is%3Aissue).

@@ -502,6 +502,15 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [allRenderedRows, table, refs.tableContainerRef, editMode, listViewActive]);
 
+    // Space ticks: the row's box, or the header's "select all".
+    const handleCellToggle = useCallback((cell: FocusedCell) => {
+        const box = refs.tableContainerRef.current?.querySelector<HTMLInputElement>(
+            `[data-r="${cell.row}"][data-c="${cell.col}"][data-col-kind="selection"] input[type="checkbox"]`,
+        );
+        box?.click(); // does nothing when the row can't be selected
+        return !!box;
+    }, [refs.tableContainerRef]);
+
     const kbd = useKeyboardNav({
         rowCount: allRenderedRows.length,
         colCount: listViewActive ? 1 : table.getVisibleLeafColumns().length,
@@ -513,6 +522,7 @@ export function GridView<T extends Record<string, any>>(props: GridViewProps<T>)
         scrollToRow: isVirtual ? (i: number) => rowVirtualizer.scrollToIndex(i - topCount) : undefined,
         pageSize: enablePagination ? state.pagination.pageSize : 10,
         onActivate: handleCellActivate,
+        onToggle: handleCellToggle,
     });
 
     // The height model is worked out by the engine (it also decides whether to virtualize).

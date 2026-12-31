@@ -70,7 +70,8 @@ useEffect(() => {
         pagination: live.pagination,
         globalFilter: live.globalFilter,
         columnFilter: live.columnFilter,
-        columnVisibility: live.columnVisibility,
+        // The person's own choice: the table's value also hides columns with no room (`minGridWidth`).
+        columnVisibility: ui.columnVisibility,
         columnSizing: live.columnSizing,
         columnOrder: live.columnOrder,
         columnPinning: live.columnPinning,

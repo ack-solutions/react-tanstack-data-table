@@ -7,7 +7,7 @@ import AddOutlined from '@mui/icons-material/AddOutlined';
 import CloseOutlined from '@mui/icons-material/CloseOutlined';
 import { Box, Button, Divider, FormControl, IconButton, InputLabel, MenuItem, Select, Stack, Typography } from '@mui/material';
 import type { SxProps, Theme } from '@mui/material/styles';
-import { useMemo, type ComponentType, type ReactElement } from 'react';
+import { useMemo, type ComponentType, type KeyboardEvent, type ReactElement } from 'react';
 
 import type { ColumnFilterRule } from '../../types/filter.types';
 import type { DataTableLocaleText } from '../../types/locale.types';
@@ -16,6 +16,16 @@ import { FilterValueInput } from './filter-value-input';
 import { getOperators } from './operators';
 
 export const NO_VALUE_OPS = ['isEmpty', 'isNotEmpty'];
+
+/**
+ * Enter pressed in a value box, which applies the filter. Not while an input method is composing,
+ * and not in a box with its own list (a combobox), where Enter picks an option.
+ */
+export function isApplyKey(e: KeyboardEvent<HTMLElement>): boolean {
+    const target = e.target as HTMLElement;
+    return e.key === 'Enter' && !e.defaultPrevented && !e.nativeEvent.isComposing
+        && target.tagName === 'INPUT' && target.getAttribute('role') !== 'combobox';
+}
 
 /** State + actions of the rule builder, read from the grid's table. */
 export function useFilterRules(table: any, locale: DataTableLocaleText) {
@@ -125,7 +135,17 @@ export function FilterPanelContent({ table, locale, heading, addFilterIcon, clea
                 </Box>
             ) : null}
 
-            <Stack spacing={2} sx={{ mb: 2 }}>
+            <Stack
+                spacing={2}
+                sx={{ mb: 2 }}
+                // Embedded, the app has its own Apply (and often a form), so Enter is left to it.
+                onKeyDown={embedded ? undefined : (e) => {
+                    if (!isApplyKey(e)) return;
+                    // Also keeps the key from pressing the button the focus returns to.
+                    e.preventDefault();
+                    if (canApply) apply();
+                }}
+            >
                 {filters.map((filter) => {
                     const selectedColumn = filterableColumns.find((c: any) => c.id === filter.columnId);
                     const operators = filter.columnId ? operatorsFor(filter.columnId) : [];

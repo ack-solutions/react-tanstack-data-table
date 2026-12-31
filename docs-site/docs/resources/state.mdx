@@ -84,6 +84,80 @@ SSR-safe (no-ops without `window`). Keys are namespaced `dt:<stateKey>`. Clear a
 `clearPersistedState(stateKey, persist?)` then remount. Saved **views** build on this — see
 [Saved views](/features/saved-views).
 
+## Keep the view in the page address
+
+`stateKey` remembers one person's view in their browser. To share a filtered list as a link, or to make the
+browser's Back button undo a filter, keep the **query** (filters, sort, search, page) in the address with
+`initialState`, `onDataStateChange` and `restoreLayout`:
+
+```tsx
+import { useEffect, useRef } from 'react';
+import { DataTable, LAYOUT_KEYS, type DataTableApi } from '@ackplus/mui-tanstack-data-grid';
+
+const PARAM = 'grid';                     // another name for a second grid on the page
+const PAGE_SIZES = [10, 25, 50];
+const columnIds = new Set(columns.map((c) => c.id ?? c.accessorKey));
+const list = (x) => (Array.isArray(x) ? x : []);
+
+// Anyone can edit an address: keep only what fits the grid.
+function readView() {
+  let v = {};
+  try { v = JSON.parse(new URLSearchParams(window.location.search).get(PARAM) ?? '{}') ?? {}; } catch {}
+  const filters = list(v.filters)
+    .filter((f) => columnIds.has(f?.columnId) && typeof f.operator === 'string')
+    .map((f, i) => ({ id: `url-${i}`, columnId: f.columnId, operator: f.operator, value: f.value ?? '' }));
+  const logic = v.logic === 'OR' ? 'OR' : 'AND';
+  return {
+    columnFilter: { filters, logic, pendingFilters: filters, pendingLogic: logic },
+    sorting: list(v.sorting).filter((s) => columnIds.has(s?.id)).map((s) => ({ id: s.id, desc: s.desc === true })),
+    globalFilter: typeof v.search === 'string' ? v.search : '',
+    pagination: {
+      pageIndex: Number.isInteger(v.page) && v.page > 0 ? v.page : 0,
+      pageSize: PAGE_SIZES.includes(v.size) ? v.size : 10,
+    },
+  };
+}
+
+function writeView({ columnFilter, sorting, globalFilter, pagination }) {
+  const view = {
+    ...(columnFilter?.filters.length
+      ? { filters: columnFilter.filters.map(({ columnId, operator, value }) => ({ columnId, operator, value })), logic: columnFilter.logic }
+      : {}),
+    ...(sorting?.length ? { sorting } : {}),
+    ...(globalFilter ? { search: globalFilter } : {}),
+    ...(pagination?.pageIndex ? { page: pagination.pageIndex } : {}),
+    ...(pagination && pagination.pageSize !== 10 ? { size: pagination.pageSize } : {}),
+  };
+  const url = new URL(window.location.href);
+  if (Object.keys(view).length) url.searchParams.set(PARAM, JSON.stringify(view));
+  else url.searchParams.delete(PARAM);
+  // `replaceState` instead: links and refresh work, Back leaves the page.
+  if (url.href !== window.location.href) window.history.pushState(window.history.state, '', url);
+}
+
+function Users() {
+  const apiRef = useRef<DataTableApi<User> | null>(null);
+  useEffect(() => {
+    const onBack = () => apiRef.current?.layout.restoreLayout(readView());
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
+  }, []);
+  return (
+    <DataTable apiRef={apiRef} columns={columns} data={rows} enablePagination enableColumnFilter
+      rowsPerPageOptions={PAGE_SIZES}
+      initialState={useRef(readView()).current}
+      onDataStateChange={writeView}
+      // The browser remembers the layout only, so a link's query always wins.
+      stateKey="users" persist={{ include: [...LAYOUT_KEYS] }} />
+  );
+}
+```
+
+It works the same in client and server mode. With React Router or Next.js, read and write the parameter with
+the router (`useSearchParams`, `router.push`) instead of `window.history`, and call `restoreLayout` when the
+parameter changes. Under server rendering, read the address on the client only. Your page's own filters can
+go in the same object.
+
 ## Saving the layout (the Layout control)
 
 The **layout** is how the grid looks: column widths, order, pinning, hidden columns, density and row

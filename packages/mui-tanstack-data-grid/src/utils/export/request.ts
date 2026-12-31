@@ -10,6 +10,7 @@ import type { TableOf } from '../../types/tanstack.types';
 import { DEFAULT_SELECTION_COLUMN_ID, DEFAULT_EXPAND_COLUMN_ID, DEFAULT_ACTIONS_COLUMN_ID } from '../../types/column.types';
 import type { ExportFormat, ExportRequest, ExportScope } from '../../types/export.types';
 import type { SelectionState } from '../../types/selection.types';
+import { getExportLeafColumns } from '../column-helpers';
 import { resolveExportHeader, toExportColumns, type ResolvedExportColumn } from './format';
 
 const SPECIAL_COLUMN_IDS = new Set([DEFAULT_SELECTION_COLUMN_ID, DEFAULT_EXPAND_COLUMN_ID, DEFAULT_ACTIONS_COLUMN_ID]);
@@ -17,7 +18,7 @@ const SPECIAL_COLUMN_IDS = new Set([DEFAULT_SELECTION_COLUMN_ID, DEFAULT_EXPAND_
 export interface BuildExportRequestOptions {
     format: ExportFormat;
     filename: string;
-    /** Limit to currently-visible columns (default true). */
+    /** Limit to the visible columns, counting those hidden only for lack of room (default true). */
     onlyVisibleColumns?: boolean;
     /** Explicit column id whitelist (overrides visibility), in the given order. */
     columns?: string[];
@@ -74,7 +75,7 @@ export function buildExportRequest<T extends Record<string, any>>(table: TableOf
         selection,
     } = options;
 
-    const source = onlyVisibleColumns ? table.getVisibleLeafColumns() : table.getAllLeafColumns();
+    const source = onlyVisibleColumns ? getExportLeafColumns(table) : table.getAllLeafColumns();
     let leaf = source.filter(
         (col) =>
             !SPECIAL_COLUMN_IDS.has(col.id) &&

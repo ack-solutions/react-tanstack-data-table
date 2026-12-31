@@ -72,7 +72,7 @@ Pass options to `exportCSV` / `exportExcel` (or set table-level defaults):
 
 | Option | Type | Default | Effect |
 | --- | --- | --- | --- |
-| `onlyVisibleColumns` | `boolean` | `true` | Export visible columns, else all leaf columns. |
+| `onlyVisibleColumns` | `boolean` | `true` | Export visible columns (and those hidden only for lack of room, `minGridWidth`), else all leaf columns. |
 | `columns` | `string[]` | — | Explicit column-id whitelist, in the given order. |
 | `scope` | `'all' \| 'filtered' \| 'selected'` | _derived_ | Force a scope; otherwise inferred from selection + active filters. |
 | `onlySelectedRows` | `boolean` | `false` | Shortcut: export the current selection. |

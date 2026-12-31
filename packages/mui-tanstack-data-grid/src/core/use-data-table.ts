@@ -669,6 +669,8 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         [gridWidth, roomColumns],
     );
     roomHiddenRef.current = roomHidden;
+    // Hidden for room and nothing else: exports and Copy still include these.
+    const roomOnlyHidden = useMemo(() => roomHidden.filter((id) => ui.columnVisibility[id] !== false), [roomHidden, ui.columnVisibility]);
     const shownColumnVisibility = useMemo(
         () => (roomHidden.length ? { ...ui.columnVisibility, ...Object.fromEntries(roomHidden.map((id) => [id, false])) } : ui.columnVisibility),
         [roomHidden, ui.columnVisibility],
@@ -858,6 +860,8 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
         // Only when ALL data is local — under server pagination/filtering the grid holds a
         // single page, so the values would be partial; getColumnOptions then falls back to
         // a free-text input.
+        gridRoomHidden: roomOnlyHidden,
+        gridContainer: tableContainerRef,
         gridFacets: enableColumnFilter && !isServerFiltering && !isServerPagination,
         ...(rowGroupingActive
             ? {
@@ -947,7 +951,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
     // on the render that populates the api — unlike an imperative api.views.isDirty() read).
     const activeViewBody = savedViews.find((v) => v.id === activeViewId)?.state;
     const viewsDirty = enableSavedViews && !!activeViewBody
-        ? !sameViewBody(buildViewSnapshot(table.getState(), controlledDensity !== undefined ? undefined : ui.density), activeViewBody)
+        ? !sameViewBody(buildViewSnapshot({ ...table.getState(), columnVisibility: ui.columnVisibility }, controlledDensity !== undefined ? undefined : ui.density), activeViewBody)
         : false;
 
     // Selection totals count the underlying rows; with grouping, getRowCount() counts groups.
@@ -1083,7 +1087,7 @@ export function useDataTable<T extends Record<string, any>>(props: DataTableProp
             pagination: live.pagination,
             globalFilter: live.globalFilter,
             columnFilter: live.columnFilter,
-            columnVisibility: live.columnVisibility,
+            columnVisibility: ui.columnVisibility, // without the columns that only lack room
             columnSizing: live.columnSizing,
             columnOrder: live.columnOrder,
             columnPinning: live.columnPinning,

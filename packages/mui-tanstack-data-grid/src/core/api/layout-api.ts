@@ -16,8 +16,9 @@ export function installLayoutApi<T extends Record<string, any>>(api: DataTableAp
     const { activeViewIdRef, controlledDensity, dispatch, layoutControllerRef, enablePagination, initialDensity, initialRowPinning, initialStateConfig, onActiveViewChangeRef, onColumnOrderChangeRef, onColumnPinningChangeRef, onColumnSizingChangeRef, onColumnVisibilityChangeRef, onRowPinningChangeRef, onRowGroupingChangeRef, onSortingChangeRef, onViewsChangeRef, resetAllAndReload, savedViewsRef, setViewsFile, tableContainerRef, tableRef, uiRef, viewsControlledRef } = ctx;
     // Density is captured only when the engine owns it (omit when controlled — the
     // engine can't restore a controlled density prop, so a view must not claim to).
-    // The table state plus the pivot, which lives in the grid's own state (TanStack has no pivot).
-    const currentLayoutState = () => ({ ...tableRef.current.getState(), pivot: uiRef.current.pivot });
+    // The table state plus the pivot, which lives in the grid's own state (TanStack has no pivot)
+    // and the person's own hidden columns (the table's also hold those with no room).
+    const currentLayoutState = () => ({ ...tableRef.current.getState(), columnVisibility: uiRef.current.columnVisibility, pivot: uiRef.current.pivot });
     const snapshotDensity = () => (controlledDensity !== undefined ? undefined : uiRef.current.density);
     api.layout = {
         saveLayout: () => buildViewSnapshot(currentLayoutState(), snapshotDensity()),

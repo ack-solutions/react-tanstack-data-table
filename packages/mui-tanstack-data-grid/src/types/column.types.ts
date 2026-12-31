@@ -125,6 +125,11 @@ export interface DataTableColumnOptions<TData extends RowData, TValue extends Ce
     // Custom inputs
     /** A custom inline editor for this column's cells (needs `editable`). */
     editComponent?: ComponentType<DataTableEditComponentProps<TData, TValue>>;
+    /**
+     * How a filter chip writes this column's filter value, e.g. a date in your own format. Without
+     * it a date uses the column's `valueFormatter` (with no `row`), and every other type its default.
+     */
+    filterValueFormatter?: (value: any, rule: ColumnFilterRule) => string;
     /** A custom value input for this column in the filter panel. */
     filterComponent?: ComponentType<ColumnInputProps<TData, TValue>>;
 }
